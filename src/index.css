@@ -1,0 +1,421 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  body {
+    margin: 0;
+    background-color: #09090b;
+    color: #f4f4f5;
+    overflow: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #a1a1aa;
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile button press feedback (Emil Kowalski: scale 0.97, 160ms --ease-out) */
+.studio-press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.studio-press:active {
+  transform: scale(0.97);
+}
+
+/* Origin-aware popover entrance (never scale(0)) */
+.studio-popover {
+  transform-origin: top left;
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+/* Interruptible toast transition via @starting-style */
+.studio-toast {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-press:active,
+  .ds-btn:active,
+  .ds-btn:hover {
+    transform: none !important;
+  }
+  .studio-popover,
+  .studio-toast {
+    transform: none !important;
+    transition: opacity 150ms ease !important;
+  }
+}
+
+/* Sleek dark studio scrollbars */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.35);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.55);
+}
+
+/* Custom studio range slider */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: #27272a;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fafafa;
+  border: 2px solid #18181b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+input[type="range"].studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+input[type="range"].studio-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #fafafa;
+  border: 2px solid #18181b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+/* Live Preview Scoped Styles & Smooth Token Transitions */
+.ds-preview-scope {
+  background-color: var(--ds-bg);
+  color: var(--ds-text);
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-base-size);
+  line-height: 1.55;
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-preview-scope * {
+  box-sizing: border-box;
+}
+
+.ds-transition {
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-width 180ms ease,
+    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 180ms ease,
+    transform 150ms ease,
+    opacity 150ms ease;
+}
+
+.ds-heading {
+  font-family: var(--ds-font-heading);
+  font-weight: var(--ds-heading-weight);
+  letter-spacing: var(--ds-heading-tracking);
+  color: var(--ds-text);
+}
+
+.ds-surface {
+  background-color: var(--ds-surface);
+  border-style: solid;
+  border-width: var(--ds-border-width);
+  border-color: var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow);
+}
+
+.ds-nav-link {
+  color: var(--ds-text-muted);
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.ds-nav-link:hover {
+  color: var(--ds-text);
+}
+
+/* Interactive Buttons */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--ds-font-body);
+  font-weight: 500;
+  font-size: calc(var(--ds-base-size) * 0.875);
+  line-height: 1.2;
+  padding: var(--ds-btn-py) var(--ds-btn-px);
+  border-radius: var(--ds-radius-btn);
+  cursor: pointer;
+  user-select: none;
+  border-style: solid;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    border-radius 220ms ease,
+    box-shadow 180ms ease,
+    padding 180ms ease,
+    transform 140ms ease,
+    opacity 140ms ease;
+}
+
+.ds-btn:focus-visible {
+  outline: 2px solid var(--ds-primary);
+  outline-offset: 2px;
+}
+
+/* Primary Button Variants */
+.ds-btn-primary[data-style="solid"] {
+  background-color: var(--ds-primary);
+  color: var(--ds-primary-fg);
+  border-width: var(--ds-btn-border-width);
+  border-color: transparent;
+  box-shadow: var(--ds-btn-shadow);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ds-btn-primary[data-style="solid"]:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+}
+.ds-btn-primary[data-style="solid"]:active,
+.ds-btn-primary[data-style="outline"]:active,
+.ds-btn-primary[data-style="ghost"]:active,
+.ds-btn-secondary[data-style="solid"]:active,
+.ds-btn-secondary[data-style="outline"]:active,
+.ds-btn-secondary[data-style="ghost"]:active {
+  transform: scale(0.97);
+}
+
+.ds-btn-primary[data-style="outline"] {
+  background-color: transparent;
+  color: var(--ds-primary);
+  border-width: max(var(--ds-border-width), 1.5px);
+  border-color: var(--ds-primary);
+  box-shadow: none;
+}
+.ds-btn-primary[data-style="outline"]:hover {
+  background-color: var(--ds-primary);
+  color: var(--ds-primary-fg);
+}
+
+.ds-btn-primary[data-style="ghost"] {
+  background-color: var(--ds-primary-soft);
+  color: var(--ds-primary);
+  border-width: 1px;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ds-btn-primary[data-style="ghost"]:hover {
+  background-color: var(--ds-primary);
+  color: var(--ds-primary-fg);
+}
+
+.ds-btn-primary[data-style="hard-shadow"] {
+  background-color: var(--ds-primary);
+  color: var(--ds-primary-fg);
+  border-width: 2px;
+  border-color: var(--ds-hard-border);
+  box-shadow: 4px 4px 0px 0px var(--ds-hard-shadow-color);
+}
+.ds-btn-primary[data-style="hard-shadow"]:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0px 0px var(--ds-hard-shadow-color);
+}
+.ds-btn-primary[data-style="hard-shadow"]:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1.5px 1.5px 0px 0px var(--ds-hard-shadow-color);
+}
+
+/* Secondary Button Variants */
+.ds-btn-secondary[data-style="solid"] {
+  background-color: var(--ds-secondary);
+  color: var(--ds-secondary-fg);
+  border-width: var(--ds-border-width);
+  border-color: var(--ds-border);
+  box-shadow: none;
+}
+.ds-btn-secondary[data-style="solid"]:hover {
+  filter: brightness(0.96);
+  border-color: var(--ds-text-muted);
+}
+
+.ds-btn-secondary[data-style="outline"] {
+  background-color: transparent;
+  color: var(--ds-text);
+  border-width: max(var(--ds-border-width), 1.5px);
+  border-color: var(--ds-border);
+}
+.ds-btn-secondary[data-style="outline"]:hover {
+  border-color: var(--ds-text);
+  background-color: var(--ds-secondary);
+}
+
+.ds-btn-secondary[data-style="ghost"] {
+  background-color: transparent;
+  color: var(--ds-text);
+  border-width: 1px;
+  border-color: transparent;
+}
+.ds-btn-secondary[data-style="ghost"]:hover {
+  background-color: var(--ds-secondary);
+}
+
+.ds-btn-secondary[data-style="hard-shadow"] {
+  background-color: var(--ds-secondary);
+  color: var(--ds-secondary-fg);
+  border-width: 2px;
+  border-color: var(--ds-hard-border);
+  box-shadow: 4px 4px 0px 0px var(--ds-hard-shadow-color);
+}
+.ds-btn-secondary[data-style="hard-shadow"]:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0px 0px var(--ds-hard-shadow-color);
+}
+.ds-btn-secondary[data-style="hard-shadow"]:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1.5px 1.5px 0px 0px var(--ds-hard-shadow-color);
+}
+
+/* Interactive Inputs */
+.ds-input {
+  width: 100%;
+  font-family: var(--ds-font-body);
+  font-size: calc(var(--ds-base-size) * 0.9);
+  padding: var(--ds-input-py) var(--ds-input-px);
+  border-radius: var(--ds-radius-input);
+  color: var(--ds-text);
+  outline: none;
+  border-style: solid;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    border-radius 220ms ease,
+    padding 180ms ease;
+}
+
+.ds-input::placeholder {
+  color: var(--ds-text-muted);
+  opacity: 0.72;
+}
+
+.ds-input[data-style="solid"] {
+  background-color: var(--ds-bg);
+  border-width: max(var(--ds-border-width), 1px);
+  border-color: var(--ds-border);
+}
+.ds-input[data-style="solid"]:hover {
+  border-color: var(--ds-text-muted);
+}
+.ds-input[data-style="solid"]:focus {
+  border-color: var(--ds-primary);
+  box-shadow: 0 0 0 3px var(--ds-primary-ring);
+}
+
+.ds-input[data-style="outline"] {
+  background-color: transparent;
+  border-width: max(var(--ds-border-width), 1.5px);
+  border-color: var(--ds-border);
+}
+.ds-input[data-style="outline"]:hover {
+  border-color: var(--ds-text-muted);
+}
+.ds-input[data-style="outline"]:focus {
+  border-color: var(--ds-primary);
+  box-shadow: 0 0 0 2px var(--ds-primary-ring);
+}
+
+.ds-input[data-style="ghost"] {
+  background-color: var(--ds-secondary);
+  border-width: 1px;
+  border-color: transparent;
+}
+.ds-input[data-style="ghost"]:hover {
+  border-color: var(--ds-border);
+}
+.ds-input[data-style="ghost"]:focus {
+  background-color: var(--ds-bg);
+  border-color: var(--ds-primary);
+  box-shadow: 0 0 0 3px var(--ds-primary-ring);
+}
+
+.ds-input[data-style="hard-shadow"] {
+  background-color: var(--ds-bg);
+  border-width: 2px;
+  border-color: var(--ds-hard-border);
+  box-shadow: 3px 3px 0px 0px var(--ds-hard-shadow-color);
+}
+.ds-input[data-style="hard-shadow"]:focus {
+  border-color: var(--ds-primary);
+  box-shadow: 4px 4px 0px 0px var(--ds-primary);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
