@@ -1,4 +1,19 @@
-import type { PresetDefinition } from '../types/designSystem'
+import type { DesignSystemState, PresetDefinition } from '../types/designSystem'
+
+const DEFAULT_FLUID = {
+  enabled: true,
+  ratio: 1.25 as const,
+  minViewport: 375,
+  maxViewport: 1440,
+  minBasePx: 14,
+  maxBasePx: 16,
+}
+
+const DEFAULT_DURATIONS = {
+  fast: 150,
+  normal: 250,
+  slow: 400,
+}
 
 export const PRESETS: PresetDefinition[] = [
   {
@@ -16,6 +31,8 @@ export const PRESETS: PresetDefinition[] = [
         textPrimary: '#F4F5F8',
         textMuted: '#8A8F98',
         border: '#252630',
+        error: '#F87171',
+        success: '#34D399',
       },
       typography: {
         headingFont: 'Inter',
@@ -23,15 +40,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 600,
         letterSpacing: 'tight',
         baseScale: 15,
+        fluid: { ...DEFAULT_FLUID, ratio: 1.25, minBasePx: 14, maxBasePx: 15 },
       },
       shape: {
         borderRadius: 10,
         borderWidth: 'subtle',
         shadowStyle: 'soft',
+        focusRing: { color: '#7C86E8', width: 2, offset: 2 },
       },
       components: {
         style: 'solid',
         density: 'balanced',
+      },
+      motion: {
+        mode: 'bezier',
+        bezier: [0.23, 1, 0.32, 1],
+        spring: { stiffness: 320, damping: 28, mass: 1 },
+        durationPreset: 'normal',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'fade-only',
       },
       emojis: {
         enabled: true,
@@ -40,6 +67,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'hover',
         sizeScale: 'inline',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['sparkles', 'zap', 'target', 'rocket', 'check', 'tools'],
       },
       guardrails: [
@@ -64,8 +92,10 @@ export const PRESETS: PresetDefinition[] = [
         primary: '#111827',
         secondary: '#F3F4F6',
         textPrimary: '#09090B',
-        textMuted: '#6B7280',
+        textMuted: '#52525B',
         border: '#E5E7EB',
+        error: '#DC2626',
+        success: '#15803D',
       },
       typography: {
         headingFont: 'Plus Jakarta Sans',
@@ -73,15 +103,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 700,
         letterSpacing: 'tight',
         baseScale: 15,
+        fluid: { ...DEFAULT_FLUID, ratio: 1.25, minBasePx: 14, maxBasePx: 16 },
       },
       shape: {
         borderRadius: 8,
         borderWidth: 'subtle',
         shadowStyle: 'soft',
+        focusRing: { color: '#111827', width: 2, offset: 2 },
       },
       components: {
         style: 'solid',
         density: 'balanced',
+      },
+      motion: {
+        mode: 'bezier',
+        bezier: [0.2, 0.9, 0.3, 1],
+        spring: { stiffness: 280, damping: 26, mass: 1 },
+        durationPreset: 'fast',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'fade-only',
       },
       emojis: {
         enabled: true,
@@ -90,6 +130,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'hover',
         sizeScale: 'inline',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['wave', 'zap', 'check', 'chart', 'rocket', 'bulb'],
       },
       guardrails: [
@@ -111,11 +152,13 @@ export const PRESETS: PresetDefinition[] = [
       colors: {
         background: '#FFFDF5',
         surface: '#FFFFFF',
-        primary: '#FF4D00',
+        primary: '#D93B00',
         secondary: '#FFE600',
         textPrimary: '#111111',
         textMuted: '#4A4A4A',
         border: '#111111',
+        error: '#B91C1C',
+        success: '#15803D',
       },
       typography: {
         headingFont: 'Space Grotesk',
@@ -123,15 +166,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 700,
         letterSpacing: 'tight',
         baseScale: 16,
+        fluid: { ...DEFAULT_FLUID, ratio: 1.333, minBasePx: 15, maxBasePx: 17 },
       },
       shape: {
         borderRadius: 0,
         borderWidth: 'bold',
         shadowStyle: 'hard',
+        focusRing: { color: '#D93B00', width: 3, offset: 2 },
       },
       components: {
         style: 'hard-shadow',
         density: 'spacious',
+      },
+      motion: {
+        mode: 'spring',
+        bezier: [0.16, 1, 0.3, 1],
+        spring: { stiffness: 420, damping: 20, mass: 0.9 },
+        durationPreset: 'fast',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'instant',
       },
       emojis: {
         enabled: true,
@@ -140,6 +193,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'loop',
         sizeScale: 'accent',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['fire', 'rocket', 'zap', 'eyes', 'party', 'trophy'],
       },
       guardrails: [
@@ -163,8 +217,10 @@ export const PRESETS: PresetDefinition[] = [
         primary: '#1C1917',
         secondary: '#EAE4DA',
         textPrimary: '#1C1917',
-        textMuted: '#69625A',
+        textMuted: '#5C554E',
         border: '#DDD5C9',
+        error: '#B91C1C',
+        success: '#166534',
       },
       typography: {
         headingFont: 'Playfair Display',
@@ -172,15 +228,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 600,
         letterSpacing: 'normal',
         baseScale: 16,
+        fluid: { ...DEFAULT_FLUID, ratio: 1.333, minBasePx: 15, maxBasePx: 18 },
       },
       shape: {
         borderRadius: 4,
         borderWidth: 'subtle',
         shadowStyle: 'flat',
+        focusRing: { color: '#1C1917', width: 2, offset: 2 },
       },
       components: {
         style: 'outline',
         density: 'spacious',
+      },
+      motion: {
+        mode: 'bezier',
+        bezier: [0.22, 1, 0.36, 1],
+        spring: { stiffness: 200, damping: 28, mass: 1.2 },
+        durationPreset: 'slow',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'fade-only',
       },
       emojis: {
         enabled: false,
@@ -189,6 +255,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'static',
         sizeScale: 'inline',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['sparkles', 'seedling', 'gem'],
       },
       guardrails: [
@@ -210,11 +277,13 @@ export const PRESETS: PresetDefinition[] = [
       colors: {
         background: '#F5EFE6',
         surface: '#FCF9F4',
-        primary: '#C2591A',
+        primary: '#AD4810',
         secondary: '#EAE0D2',
         textPrimary: '#241E1A',
-        textMuted: '#766A60',
+        textMuted: '#63584F',
         border: '#DFD4C4',
+        error: '#B91C1C',
+        success: '#15803D',
       },
       typography: {
         headingFont: 'Bricolage Grotesque',
@@ -222,15 +291,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 700,
         letterSpacing: 'normal',
         baseScale: 16,
+        fluid: { ...DEFAULT_FLUID, ratio: 1.25, minBasePx: 15, maxBasePx: 17 },
       },
       shape: {
         borderRadius: 16,
         borderWidth: 'subtle',
         shadowStyle: 'soft',
+        focusRing: { color: '#AD4810', width: 2, offset: 2 },
       },
       components: {
         style: 'solid',
         density: 'spacious',
+      },
+      motion: {
+        mode: 'spring',
+        bezier: [0.23, 1, 0.32, 1],
+        spring: { stiffness: 260, damping: 22, mass: 1 },
+        durationPreset: 'normal',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'disable-transforms',
       },
       emojis: {
         enabled: true,
@@ -239,6 +318,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'hover',
         sizeScale: 'accent',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['wave', 'sparkles', 'heart', 'seedling', 'handshake', 'bulb'],
       },
       guardrails: [
@@ -262,8 +342,10 @@ export const PRESETS: PresetDefinition[] = [
         primary: '#10B981',
         secondary: '#1B2520',
         textPrimary: '#ECFDF5',
-        textMuted: '#869B90',
+        textMuted: '#8FA69A',
         border: '#22312A',
+        error: '#F87171',
+        success: '#34D399',
       },
       typography: {
         headingFont: 'Space Grotesk',
@@ -271,15 +353,25 @@ export const PRESETS: PresetDefinition[] = [
         headingWeight: 700,
         letterSpacing: 'wide',
         baseScale: 14,
+        fluid: { ...DEFAULT_FLUID, enabled: false, ratio: 1.2, minBasePx: 13, maxBasePx: 14 },
       },
       shape: {
         borderRadius: 4,
         borderWidth: 'subtle',
         shadowStyle: 'flat',
+        focusRing: { color: '#10B981', width: 2, offset: 2 },
       },
       components: {
         style: 'outline',
         density: 'compact',
+      },
+      motion: {
+        mode: 'bezier',
+        bezier: [0.16, 1, 0.3, 1],
+        spring: { stiffness: 400, damping: 32, mass: 0.8 },
+        durationPreset: 'fast',
+        durations: { ...DEFAULT_DURATIONS },
+        reducedMotionStrategy: 'instant',
       },
       emojis: {
         enabled: false,
@@ -288,6 +380,7 @@ export const PRESETS: PresetDefinition[] = [
         trigger: 'hover',
         sizeScale: 'inline',
         respectReducedMotion: true,
+        previewReducedMotion: false,
         approvedIds: ['zap', 'lock', 'check', 'tools'],
       },
       guardrails: [
@@ -301,8 +394,8 @@ export const PRESETS: PresetDefinition[] = [
   },
 ]
 
-export const DEFAULT_STATE = {
+export const DEFAULT_STATE: DesignSystemState = {
   presetId: PRESETS[0].id,
   ...PRESETS[0].state,
-  customGuardrails: [] as string[],
+  customGuardrails: [],
 }

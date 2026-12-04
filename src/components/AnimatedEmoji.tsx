@@ -14,6 +14,7 @@ interface AnimatedEmojiProps {
   trigger: EmojiTrigger
   sizePx: number
   respectReducedMotion: boolean
+  simulateReducedMotion?: boolean
   forceActive?: boolean
   className?: string
 }
@@ -42,6 +43,7 @@ export function AnimatedEmoji({
   trigger,
   sizePx,
   respectReducedMotion,
+  simulateReducedMotion = false,
   forceActive = false,
   className = '',
 }: AnimatedEmojiProps) {
@@ -53,7 +55,8 @@ export function AnimatedEmoji({
     setImgFailed(false)
   }, [emoji.unicode])
 
-  const motionBlocked = respectReducedMotion && systemReducedMotion
+  const motionBlocked =
+    simulateReducedMotion || (respectReducedMotion && systemReducedMotion)
   const isAnimating =
     !motionBlocked &&
     (trigger === 'loop' || (trigger === 'hover' && (selfHovered || forceActive)))

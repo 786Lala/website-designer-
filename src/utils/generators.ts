@@ -3,8 +3,22 @@ import { getFontOption } from '../data/fonts'
 import { GUARDRAIL_OPTIONS } from '../data/guardrails'
 import { PRESETS } from '../data/presets'
 import type { CssEmojiMotion, DesignSystemState } from '../types/designSystem'
-import { evaluateContrast, getOptimalForeground, hexToRgba } from './color'
+import {
+  buildContrastMatrix,
+  evaluateContrast,
+  flipColorMode,
+  formatOklch,
+  getOptimalForeground,
+  hexToRgba,
+} from './color'
 import { buildGoogleFontsUrl, getFontCssStack } from './fonts'
+import {
+  generateSpringLinearCss,
+  getActiveDurationMs,
+  getActiveEasingCss,
+  getBezierString,
+  getSpringMetrics,
+} from './motion'
 import {
   getBorderWidthPx,
   getComputedRadii,
@@ -13,6 +27,7 @@ import {
   getTrackingEm,
   getTrackingTailwind,
 } from './tokens'
+import { computeFluidTypeScale } from './typography'
 
 function describeRadius(px: number): string {
   if (px === 0) return 'razor-sharp 0px geometry with unapologetic rectilinear edges'
@@ -62,30 +77,31 @@ function getButtonSpec(state: DesignSystemState): {
       : state.shape.borderWidth === 'subtle'
         ? 'border'
         : 'border-0'
+  const focusTw = `focus-visible:outline focus-visible:outline-[${state.shape.focusRing.width}px] focus-visible:outline-offset-[${state.shape.focusRing.offset}px] focus-visible:outline-[var(--color-focus-ring)]`
 
   switch (state.components.style) {
     case 'solid':
       return {
-        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:brightness-110 transition-colors`,
-        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] ${borderTw} border-[var(--color-border)] hover:opacity-90 transition-colors`,
+        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:brightness-110 active:scale-[0.97] ${focusTw} transition-colors`,
+        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] ${borderTw} border-[var(--color-border)] hover:opacity-90 active:scale-[0.97] ${focusTw} transition-colors`,
         cssRule: `background: var(--color-primary); color: var(--color-primary-foreground); padding: var(--space-btn-y) var(--space-btn-x); border-radius: var(--radius-button);`,
       }
     case 'outline':
       return {
-        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-primary)] border-[1.5px] border-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-foreground)] transition-colors`,
-        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-text-primary)] border-[1.5px] border-[var(--color-border)] hover:border-[var(--color-text-primary)] transition-colors`,
+        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-primary)] border-[1.5px] border-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-foreground)] active:scale-[0.97] ${focusTw} transition-colors`,
+        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-text-primary)] border-[1.5px] border-[var(--color-border)] hover:border-[var(--color-text-primary)] active:scale-[0.97] ${focusTw} transition-colors`,
         cssRule: `background: transparent; color: var(--color-primary); border: 1.5px solid var(--color-primary); padding: var(--space-btn-y) var(--space-btn-x); border-radius: var(--radius-button);`,
       }
     case 'ghost':
       return {
-        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-primary-soft)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-foreground)] transition-colors`,
-        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-text-primary)] hover:bg-[var(--color-secondary)] transition-colors`,
+        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-[var(--color-primary-soft)] text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-[var(--color-primary-foreground)] active:scale-[0.97] ${focusTw} transition-colors`,
+        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-medium bg-transparent text-[var(--color-text-primary)] hover:bg-[var(--color-secondary)] active:scale-[0.97] ${focusTw} transition-colors`,
         cssRule: `background: var(--color-primary-soft); color: var(--color-primary); border: 1px solid transparent; padding: var(--space-btn-y) var(--space-btn-x); border-radius: var(--radius-button);`,
       }
     case 'hard-shadow':
       return {
-        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-semibold bg-[var(--color-primary)] text-[var(--color-primary-foreground)] border-2 border-[var(--color-hard-border)] shadow-[4px_4px_0px_0px_var(--color-hard-shadow)] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 transition-transform`,
-        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-semibold bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] border-2 border-[var(--color-hard-border)] shadow-[4px_4px_0px_0px_var(--color-hard-shadow)] hover:-translate-x-0.5 hover:-translate-y-0.5 transition-transform`,
+        primaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-semibold bg-[var(--color-primary)] text-[var(--color-primary-foreground)] border-2 border-[var(--color-hard-border)] shadow-[4px_4px_0px_0px_var(--color-hard-shadow)] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 ${focusTw} transition-transform`,
+        secondaryTw: `inline-flex items-center justify-center gap-2 ${density.twBtn} ${radiusTw} font-semibold bg-[var(--color-secondary)] text-[var(--color-secondary-foreground)] border-2 border-[var(--color-hard-border)] shadow-[4px_4px_0px_0px_var(--color-hard-shadow)] hover:-translate-x-0.5 hover:-translate-y-0.5 ${focusTw} transition-transform`,
         cssRule: `background: var(--color-primary); color: var(--color-primary-foreground); border: 2px solid var(--color-hard-border); box-shadow: 4px 4px 0px 0px var(--color-hard-shadow); border-radius: var(--radius-button);`,
       }
   }
@@ -98,13 +114,13 @@ function getInputSpec(state: DesignSystemState): string {
 
   switch (state.components.style) {
     case 'solid':
-      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-bg)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border)] focus:outline-none focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-ring)]`
+      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-bg)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border)] focus:outline-none focus:border-[var(--color-focus-ring)] focus:ring-2 focus:ring-[var(--color-primary-ring)]`
     case 'outline':
-      return `w-full ${density.twInput} ${radiusTw} bg-transparent text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border-[1.5px] border-[var(--color-border)] focus:outline-none focus:border-[var(--color-primary)]`
+      return `w-full ${density.twInput} ${radiusTw} bg-transparent text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border-[1.5px] border-[var(--color-border)] focus:outline-none focus:border-[var(--color-focus-ring)]`
     case 'ghost':
-      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-secondary)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-transparent focus:bg-[var(--color-bg)] focus:border-[var(--color-primary)] focus:outline-none`
+      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-secondary)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-transparent focus:bg-[var(--color-bg)] focus:border-[var(--color-focus-ring)] focus:outline-none`
     case 'hard-shadow':
-      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-bg)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border-2 border-[var(--color-hard-border)] shadow-[3px_3px_0px_0px_var(--color-hard-shadow)] focus:outline-none focus:border-[var(--color-primary)] focus:shadow-[4px_4px_0px_0px_var(--color-primary)]`
+      return `w-full ${density.twInput} ${radiusTw} bg-[var(--color-bg)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border-2 border-[var(--color-hard-border)] shadow-[3px_3px_0px_0px_var(--color-hard-shadow)] focus:outline-none focus:border-[var(--color-focus-ring)] focus:shadow-[4px_4px_0px_0px_var(--color-focus-ring)]`
   }
 }
 
@@ -136,10 +152,36 @@ function getCssEmojiKeyframeBlock(motion: CssEmojiMotion): string {
   }
 }
 
+function buildReducedMotionCss(strategy: DesignSystemState['motion']['reducedMotionStrategy']): string {
+  if (strategy === 'instant') {
+    return `@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}`
+  }
+  if (strategy === 'fade-only') {
+    return `@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transform: none !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 150ms !important;
+  }
+}`
+  }
+  return `@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transform: none !important;
+    animation-name: none !important;
+  }
+}`
+}
+
 function buildEmojiSection(state: DesignSystemState): string {
   const { emojis } = state
   if (!emojis.enabled) {
-    return `## 5. Animated Emojis & Motion
+    return `## 6. Animated Emojis & Micro-Delight
 
 > **EMOJI POLICY: DISABLED.**
 > Do not use emojis in UI copy or components. Use crisp SVG icons (Lucide / Heroicons) exclusively across headings, buttons, badges, cards, and empty states.`
@@ -264,29 +306,18 @@ ${
 }`
     : ''
 }
-${
-  emojis.respectReducedMotion
-    ? `
-@media (prefers-reduced-motion: reduce) {
-  .animated-emoji {
-    animation: none !important;
-    transform: none !important;
-  }
-}`
-    : ''
-}
 \`\`\`
 
 \`\`\`html
 <span class="animated-emoji" role="img" aria-label="${approved[0]?.name ?? 'Sparkles'}">${approved[0]?.char ?? '✨'}</span>
 \`\`\``
 
-  return `## 5. Animated Emojis & Motion
+  return `## 6. Animated Emojis & Micro-Delight
 
 - **Engine**: ${emojis.style === 'noto' ? 'Google Noto Animated (Official WebP CDN with static fallback)' : `CSS Micro-Motion (\`${emojis.cssMotion}\` keyframe)`}
 - **Animation Trigger**: ${triggerLabel}
 - **Size Scale**: ${sizeLabel}
-- **Reduced Motion**: ${emojis.respectReducedMotion ? 'Enforced (`@media (prefers-reduced-motion: reduce)` pauses all emoji motion)' : 'Optional (ensure static fallback remains legible)'}
+- **Reduced Motion**: ${emojis.respectReducedMotion ? 'Enforced (`prefers-reduced-motion: reduce` pauses all emoji motion)' : 'Optional (ensure static fallback remains legible)'}
 
 ### Approved Brand Emoji Set
 
@@ -302,11 +333,16 @@ ${snippet}
 - Always respect \`prefers-reduced-motion: reduce\` by falling back to a crisp static frame.`
 }
 
+// ============================================================================
+// 1. DESIGN.md Compiler (with YAML Front Matter for Two-Way Round-Trip)
+// ============================================================================
+
 export function generateDesignMd(state: DesignSystemState): string {
   const preset = PRESETS.find((p) => p.id === state.presetId)
   const primaryFg = getOptimalForeground(state.colors.primary)
   const secondaryFg = getOptimalForeground(state.colors.secondary)
   const contrast = evaluateContrast(state.colors)
+  const matrix = buildContrastMatrix(state.colors)
   const googleFontsUrl = buildGoogleFontsUrl([
     state.typography.headingFont,
     state.typography.bodyFont,
@@ -314,12 +350,15 @@ export function generateDesignMd(state: DesignSystemState): string {
   const headingStack = getFontCssStack(state.typography.headingFont)
   const bodyStack = getFontCssStack(state.typography.bodyFont)
   const borderWidthPx = getBorderWidthPx(state.shape.borderWidth)
-  const trackingEm = getTrackingEm(state.typography.letterSpacing)
   const shadowCss = getShadowCss(state.shape.shadowStyle, state.mode, state.colors.border)
   const density = getDensityMetrics(state.components.density)
   const radii = getComputedRadii(state.shape.borderRadius)
   const btnSpec = getButtonSpec(state)
   const inputTw = getInputSpec(state)
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
+  const springMetrics = getSpringMetrics(state.motion.spring)
+  const bezierStr = getBezierString(state.motion.bezier)
+  const springLinear = generateSpringLinearCss(state.motion.spring, 16)
 
   const activeGuardrails = GUARDRAIL_OPTIONS.filter((g) => state.guardrails.includes(g.id))
   const vibeTagList = [
@@ -343,7 +382,6 @@ export function generateDesignMd(state: DesignSystemState): string {
       : state.shape.borderWidth === 'bold'
         ? 'border-2 border-[var(--color-border)]'
         : 'border border-[var(--color-border)]'
-
   const cardShadowTw =
     state.shape.shadowStyle === 'flat'
       ? 'shadow-none'
@@ -358,12 +396,10 @@ export function generateDesignMd(state: DesignSystemState): string {
     doLines.push(`- **DO**: ${g.doRule}`)
     dontLines.push(`- **DON'T**: ${g.dontRule}`)
   }
-
   for (const custom of state.customGuardrails) {
     doLines.push(`- **DO (Custom Rule)**: Strictly enforce — ${custom}`)
   }
 
-  // Structural invariants derived from shape & elevation choices
   if (state.shape.borderRadius === 0) {
     dontLines.push(
       `- **DON'T**: Never apply rounded corners (\`rounded-md\`, \`rounded-lg\`, \`rounded-full\`) — this system requires strict \`0px\` sharp corners.`,
@@ -374,15 +410,9 @@ export function generateDesignMd(state: DesignSystemState): string {
     )
   }
 
-  if (state.shape.shadowStyle === 'flat') {
-    dontLines.push(
-      `- **DON'T**: Never add blurred drop shadows (\`shadow-md\`, \`shadow-lg\`) to cards or panels — use surface contrast and \`${borderWidthPx}\` borders only.`,
-    )
-  } else if (state.shape.shadowStyle === 'hard') {
-    dontLines.push(
-      `- **DON'T**: Never use blurred soft shadows — every elevated element must use zero-blur hard offset shadows (\`4px 4px 0px 0px\`).`,
-    )
-  }
+  doLines.push(
+    `- **DO**: Preserve visible keyboard focus rings (\`${state.shape.focusRing.width}px solid ${state.shape.focusRing.color}\`, offset \`${state.shape.focusRing.offset}px\`) on every interactive control.`,
+  )
 
   if (!state.emojis.enabled) {
     dontLines.push(
@@ -394,21 +424,52 @@ export function generateDesignMd(state: DesignSystemState): string {
     )
   }
 
-  if (doLines.length === 0) {
-    doLines.push(
-      '- **DO**: Consume every color, radius, font, and spacing value exclusively through the tokens defined in this file.',
+  const a11yRows = matrix.cells
+    .flat()
+    .filter((c) => !c.isSameToken && (c.bgKey === 'background' || c.bgKey === 'surface'))
+    .map(
+      (c) =>
+        `| ${c.fgLabel} on ${c.bgLabel} | \`${c.fgHex}\` / \`${c.bgHex}\` | **${c.ratio.toFixed(2)}:1** | ${c.badge} | \`Lc ${c.apcaLc}\` |`,
     )
-  }
-  if (dontLines.length === 0) {
-    dontLines.push(
-      '- **DON\'T**: Never substitute default browser or Tailwind placeholder colors, fonts, or radii.',
-    )
-  }
+    .join('\n')
 
-  return `# DESIGN.md — ${state.systemName}
+  return `---
+name: "${state.systemName.replace(/"/g, '\\"')}"
+mode: ${state.mode}
+background: "${state.colors.background}"
+surface: "${state.colors.surface}"
+primary: "${state.colors.primary}"
+secondary: "${state.colors.secondary}"
+text_primary: "${state.colors.textPrimary}"
+text_muted: "${state.colors.textMuted}"
+border: "${state.colors.border}"
+error: "${state.colors.error}"
+success: "${state.colors.success}"
+heading_font: "${state.typography.headingFont}"
+body_font: "${state.typography.bodyFont}"
+heading_weight: ${state.typography.headingWeight}
+letter_spacing: ${state.typography.letterSpacing}
+base_scale: ${state.typography.baseScale}
+fluid_enabled: ${state.typography.fluid.enabled}
+fluid_ratio: ${state.typography.fluid.ratio}
+border_radius: ${state.shape.borderRadius}
+border_width: ${state.shape.borderWidth}
+shadow_style: ${state.shape.shadowStyle}
+focus_ring_color: "${state.shape.focusRing.color}"
+focus_ring_width: ${state.shape.focusRing.width}
+focus_ring_offset: ${state.shape.focusRing.offset}
+component_style: ${state.components.style}
+density: ${state.components.density}
+motion_mode: ${state.motion.mode}
+easing: "${bezierStr}"
+reduced_motion: ${state.motion.reducedMotionStrategy}
+emojis_enabled: ${state.emojis.enabled}
+---
+
+# DESIGN.md — ${state.systemName}
 
 > **SYSTEM DIRECTIVE FOR AI CODING AGENTS:**
-> Strictly adhere to every color token, font family, radius, shadow, and spacing specification defined in this document for all UI generation and edits.
+> Strictly adhere to every color token, fluid type formula, focus ring, motion curve, and guardrail defined in this document for all UI generation and edits.
 > NEVER fall back to generic Tailwind defaults (e.g., \`blue-500\`, \`gray-100\`, \`rounded-lg\`, unapproved gradients, or system fallback fonts) when building components for this codebase.
 
 ---
@@ -427,27 +488,36 @@ ${philosophyOrigin}, this design system establishes ${modeSummary}. Visually, it
 
 > Measured primary contrast: **${contrast.primaryRatio.toFixed(2)}:1** (${contrast.level === 'LOW' ? 'WARNING: Below WCAG AA — adjust contrast before production' : `WCAG ${contrast.level} Compliant`}) · Surface mode: **${state.mode === 'dark' ? 'Dark' : 'Light'}**
 
-| Token Name | Hex Code | CSS Variable | Usage Rules |
-| :--- | :--- | :--- | :--- |
-| Background | \`${state.colors.background}\` | \`--color-bg\` | Root viewport canvas, page backdrop, recessed input backgrounds. |
-| Surface / Card | \`${state.colors.surface}\` | \`--color-surface\` | Elevated cards, navbars, panels, modals, and form containers. |
-| Primary Accent | \`${state.colors.primary}\` | \`--color-primary\` | Primary CTAs, active toggles, focus rings, key highlights, brand mark. |
-| Primary Foreground | \`${primaryFg}\` | \`--color-primary-foreground\` | High-contrast label and icon color placed on top of \`--color-primary\`. |
-| Secondary | \`${state.colors.secondary}\` | \`--color-secondary\` | Secondary buttons, pill badges, subtle tags, hover fills, muted chips. |
-| Secondary Foreground | \`${secondaryFg}\` | \`--color-secondary-foreground\` | Text and icon color placed inside \`--color-secondary\` surfaces. |
-| Text Primary | \`${state.colors.textPrimary}\` | \`--color-text-primary\` | Primary headings (H1–H3), primary copy, active nav links, form values. |
-| Text Muted | \`${state.colors.textMuted}\` | \`--color-text-muted\` | Subtitles, metadata, timestamps, placeholders, inactive nav links. |
-| Border | \`${state.colors.border}\` | \`--color-border\` | Structural \`${borderWidthPx}\` card outlines, dividers, and input borders. |
+| Token Name | Hex Code | OKLCH | CSS Variable | Usage Rules |
+| :--- | :--- | :--- | :--- | :--- |
+| Background | \`${state.colors.background}\` | \`${formatOklch(state.colors.background)}\` | \`--color-bg\` | Root viewport canvas, page backdrop, recessed input backgrounds. |
+| Surface / Card | \`${state.colors.surface}\` | \`${formatOklch(state.colors.surface)}\` | \`--color-surface\` | Elevated cards, navbars, panels, modals, and form containers. |
+| Primary Accent | \`${state.colors.primary}\` | \`${formatOklch(state.colors.primary)}\` | \`--color-primary\` | Primary CTAs, active toggles, key highlights, brand mark. |
+| Primary Foreground | \`${primaryFg}\` | \`${formatOklch(primaryFg)}\` | \`--color-primary-foreground\` | High-contrast text and icon color placed on \`--color-primary\`. |
+| Secondary | \`${state.colors.secondary}\` | \`${formatOklch(state.colors.secondary)}\` | \`--color-secondary\` | Secondary buttons, badges, subtle chips, hover fills. |
+| Secondary Foreground | \`${secondaryFg}\` | \`${formatOklch(secondaryFg)}\` | \`--color-secondary-foreground\` | Legible foreground on \`--color-secondary\` surfaces. |
+| Text Primary | \`${state.colors.textPrimary}\` | \`${formatOklch(state.colors.textPrimary)}\` | \`--color-text-primary\` | Headings (H1–H3), primary copy, active links, input values. |
+| Text Muted | \`${state.colors.textMuted}\` | \`${formatOklch(state.colors.textMuted)}\` | \`--color-text-muted\` | Subtitles, metadata, timestamps, placeholders, inactive links. |
+| Border | \`${state.colors.border}\` | \`${formatOklch(state.colors.border)}\` | \`--color-border\` | Structural \`${borderWidthPx}\` card outlines, dividers, input strokes. |
+| Error | \`${state.colors.error}\` | \`${formatOklch(state.colors.error)}\` | \`--color-error\` | Destructive actions, validation errors, failed status badges. |
+| Success | \`${state.colors.success}\` | \`${formatOklch(state.colors.success)}\` | \`--color-success\` | Confirmation states, passing badges, positive deltas. |
 
 ---
 
-## 3. Typography
+## 3. Fluid Typography (\`clamp()\`) & Google Fonts
 
 - **Heading Font**: \`${state.typography.headingFont}\` (\`${headingStack}\`)
 - **Body Font**: \`${state.typography.bodyFont}\` (\`${bodyStack}\`)
-- **Heading Weight**: \`${state.typography.headingWeight}\`
-- **Heading Letter-Spacing**: \`${getTrackingTailwind(state.typography.letterSpacing)}\`
-- **Base Scale**: \`${state.typography.baseScale}px\` (\`${(state.typography.baseScale / 16).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}rem\`)
+- **Heading Weight**: \`${state.typography.headingWeight}\` · **Tracking**: \`${getTrackingTailwind(state.typography.letterSpacing)}\`
+- **Fluid Scale**: ${
+    state.typography.fluid.enabled
+      ? `Enabled · Ratio \`${state.typography.fluid.ratio}\` · Viewport \`${state.typography.fluid.minViewport}px → ${state.typography.fluid.maxViewport}px\` · Base \`${state.typography.fluid.minBasePx}px → ${state.typography.fluid.maxBasePx}px\``
+      : `Static · Base \`${state.typography.baseScale}px\` · Ratio \`${state.typography.fluid.ratio}\``
+  }
+
+| Level | CSS Variable | Computed Formula | Range |
+| :--- | :--- | :--- | :--- |
+${fluidSteps.map((s) => `| ${s.label} | \`${s.cssVar}\` | \`${s.clampVw}\` | ${s.minRem}rem – ${s.maxRem}rem |`).join('\n')}
 
 ### Google Fonts Import
 
@@ -461,65 +531,64 @@ ${philosophyOrigin}, this design system establishes ${modeSummary}. Visually, it
 @import url('${googleFontsUrl}');
 \`\`\`
 
-### Hierarchy Rules
-- **H1 (Hero / Page Title)**: \`font-family: var(--font-heading)\`, \`font-weight: ${state.typography.headingWeight}\`, \`letter-spacing: ${trackingEm}\`, size \`clamp(2rem, 4vw, 3.25rem)\`, \`line-height: 1.08\`.
-- **H2 (Section Heading)**: \`font-family: var(--font-heading)\`, \`font-weight: ${state.typography.headingWeight}\`, \`letter-spacing: ${trackingEm}\`, size \`1.5rem\`–\`1.875rem\`, \`line-height: 1.2\`.
-- **H3 (Card / Widget Title)**: \`font-family: var(--font-heading)\`, \`font-weight: ${Math.max(500, state.typography.headingWeight - 100)}\`, size \`1.0625rem\`–\`1.125rem\`, \`line-height: 1.3\`.
-- **Body Copy**: \`font-family: var(--font-body)\`, \`font-size: ${state.typography.baseScale}px\`, \`line-height: 1.6\`, color \`var(--color-text-primary)\` (or \`var(--color-text-muted)\` for supporting descriptions).
-- **Micro Labels / Eyebrows**: \`0.75rem\`, weight \`500\`–\`600\`, color \`var(--color-text-muted)\`.
-
 ---
 
-## 4. Component & Layout Specs
+## 4. Component, Focus Ring & Semantic State Specs
 
-### Shape, Border & Elevation Tokens
-- **Card Border Radius**: \`${radii.card}px\` (\`${cardRadiusTw}\`)
-- **Button Border Radius**: \`${radii.btn === 9999 ? '9999px (full pill)' : `${radii.btn}px`}\`
-- **Input Border Radius**: \`${radii.input}px\`
-- **Border Width**: \`${borderWidthPx}\` (${state.shape.borderWidth})
-- **Shadow Style**: \`${state.shape.shadowStyle}\` → \`box-shadow: ${shadowCss};\`
+- **Radii**: Card \`${radii.card}px\`, Button \`${radii.btn === 9999 ? '9999px' : `${radii.btn}px`}\`, Input \`${radii.input}px\`
+- **Border Width**: \`${borderWidthPx}\` (${state.shape.borderWidth}) · **Shadow**: \`${state.shape.shadowStyle}\` (\`${shadowCss}\`)
+- **Keyboard Focus Ring**: \`outline: ${state.shape.focusRing.width}px solid ${state.shape.focusRing.color}; outline-offset: ${state.shape.focusRing.offset}px;\`
 - **Padding Density**: ${density.label}
 
 ### Buttons (\`${state.components.style}\` style)
-- **Primary Button (Tailwind)**:
-  \`\`\`html
-  <button class="${btnSpec.primaryTw}">Primary Action</button>
-  \`\`\`
-- **Secondary Button (Tailwind)**:
-  \`\`\`html
-  <button class="${btnSpec.secondaryTw}">Secondary Action</button>
-  \`\`\`
-- **Core CSS Spec**:
-  \`\`\`css
-  .btn-primary {
-    ${btnSpec.cssRule}
-  }
-  \`\`\`
+\`\`\`html
+<button class="${btnSpec.primaryTw}">Primary Action</button>
+<button class="${btnSpec.secondaryTw}">Secondary Action</button>
+\`\`\`
 
 ### Cards & Elevated Surfaces
-- **Card Container (Tailwind)**:
-  \`\`\`html
-  <div class="bg-[var(--color-surface)] ${cardBorderTw} ${cardRadiusTw} ${cardShadowTw} ${density.twCard}">
-    ...
-  </div>
-  \`\`\`
-- **Card CSS Spec**:
-  \`\`\`css
-  .card {
-    background-color: var(--color-surface);
-    border: ${borderWidthPx} solid var(--color-border);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
-    padding: var(--space-card);
-  }
-  \`\`\`
+\`\`\`html
+<div class="bg-[var(--color-surface)] ${cardBorderTw} ${cardRadiusTw} ${cardShadowTw} ${density.twCard}">
+  ...
+</div>
+\`\`\`
 
-### Form Inputs & Focus States
-- **Text Input (Tailwind)**:
-  \`\`\`html
-  <input class="${inputTw}" placeholder="Enter value..." />
-  \`\`\`
-- **Focus Ring**: Always use \`--color-primary\` border with \`--color-primary-ring\` (\`${hexToRgba(state.colors.primary, state.mode === 'dark' ? 0.28 : 0.2)}\`) outer ring. Never leave default browser blue focus outlines.
+### Form Inputs & Semantic States
+\`\`\`html
+<!-- Default / Focus -->
+<input class="${inputTw}" placeholder="Enter value..." />
+
+<!-- Error State -->
+<input aria-invalid="true" class="${inputTw} border-[var(--color-error)]" />
+
+<!-- Success State -->
+<input class="${inputTw} border-[var(--color-success)]" />
+
+<!-- Disabled State -->
+<input disabled class="${inputTw} opacity-50 cursor-not-allowed" />
+\`\`\`
+
+---
+
+## 5. Motion, Spring Physics & Reduced Motion
+
+- **Active Mode**: **${state.motion.mode === 'spring' ? 'Spring Physics' : 'Cubic-Bezier Easing'}**
+- **Cubic-Bezier Curve**: \`${bezierStr}\`
+- **Spring Physics**: \`stiffness: ${state.motion.spring.stiffness}\`, \`damping: ${state.motion.spring.damping}\`, \`mass: ${state.motion.spring.mass}\` (${springMetrics.regime}, ζ=${springMetrics.dampingRatio}, settles ~${springMetrics.settlingMs}ms)
+- **Durations**: Fast \`${state.motion.durations.fast}ms\` · Normal \`${state.motion.durations.normal}ms\` · Slow \`${state.motion.durations.slow}ms\` (Active preset: \`${state.motion.durationPreset}\` → \`${getActiveDurationMs(state.motion)}ms\`)
+- **Reduced Motion Strategy**: \`${state.motion.reducedMotionStrategy}\`
+
+\`\`\`css
+:root {
+  --ease-standard: ${bezierStr};
+  --ease-spring: ${springLinear};
+  --duration-fast: ${state.motion.durations.fast}ms;
+  --duration-normal: ${state.motion.durations.normal}ms;
+  --duration-slow: ${state.motion.durations.slow}ms;
+}
+
+${buildReducedMotionCss(state.motion.reducedMotionStrategy)}
+\`\`\`
 
 ---
 
@@ -527,7 +596,17 @@ ${buildEmojiSection(state)}
 
 ---
 
-## 6. Strict Do's & Don'ts
+## 7. Accessibility Contrast Guarantees
+
+> Matrix Audit: **${matrix.totalChecked - matrix.failingCount}/${matrix.totalChecked}** pairs pass WCAG 2.1 AA (\`≥ 4.5:1\`). ${matrix.failingCount > 0 ? `${matrix.failingCount} pair(s) currently below AA — use A11y Audit Auto-Fix before shipping.` : 'All checked foreground/surface pairs pass WCAG 2.1 AA.'}
+
+| Pair | Hex Values | WCAG 2.1 | Grade | APCA |
+| :--- | :--- | :--- | :--- | :--- |
+${a11yRows}
+
+---
+
+## 8. Strict Do's & Don'ts
 
 ### DO
 ${doLines.join('\n')}
@@ -537,9 +616,151 @@ ${dontLines.join('\n')}
 `
 }
 
-export function generateCssVariables(state: DesignSystemState): string {
+// ============================================================================
+// 2. Tailwind v4 (@theme) Compiler
+// ============================================================================
+
+export function generateTailwindTheme(state: DesignSystemState): string {
   const primaryFg = getOptimalForeground(state.colors.primary)
   const secondaryFg = getOptimalForeground(state.colors.secondary)
+  const radii = getComputedRadii(state.shape.borderRadius)
+  const shadowCss = getShadowCss(state.shape.shadowStyle, state.mode, state.colors.border)
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
+
+  return `/* ==========================================================================
+   ${state.systemName} — Tailwind CSS v4 @theme Configuration
+   Paste directly into src/index.css or app/globals.css
+   ========================================================================== */
+
+@import "tailwindcss";
+
+@theme {
+  /* Semantic Colors */
+  --color-bg: ${state.colors.background};
+  --color-surface: ${state.colors.surface};
+  --color-primary: ${state.colors.primary};
+  --color-primary-foreground: ${primaryFg};
+  --color-secondary: ${state.colors.secondary};
+  --color-secondary-foreground: ${secondaryFg};
+  --color-text-primary: ${state.colors.textPrimary};
+  --color-text-muted: ${state.colors.textMuted};
+  --color-border: ${state.colors.border};
+  --color-error: ${state.colors.error};
+  --color-success: ${state.colors.success};
+  --color-focus-ring: ${state.shape.focusRing.color};
+
+  /* Typography */
+  --font-heading: ${getFontCssStack(state.typography.headingFont)};
+  --font-body: ${getFontCssStack(state.typography.bodyFont)};
+${fluidSteps.map((s) => `  ${s.cssVar}: ${s.clampVw};`).join('\n')}
+
+  /* Radii & Shadows */
+  --radius-card: ${radii.card}px;
+  --radius-button: ${radii.btn === 9999 ? '9999px' : `${radii.btn}px`};
+  --radius-input: ${radii.input}px;
+  --radius-badge: ${radii.badge === 9999 ? '9999px' : `${radii.badge}px`};
+  --shadow-card: ${shadowCss};
+
+  /* Motion */
+  --ease-brand: ${getActiveEasingCss(state.motion)};
+  --animate-duration-fast: ${state.motion.durations.fast}ms;
+  --animate-duration-normal: ${state.motion.durations.normal}ms;
+  --animate-duration-slow: ${state.motion.durations.slow}ms;
+}
+`
+}
+
+// ============================================================================
+// 3. W3C Design Tokens Community Group JSON (tokens.json)
+// ============================================================================
+
+export function generateW3cTokensJson(state: DesignSystemState): string {
+  const primaryFg = getOptimalForeground(state.colors.primary)
+  const secondaryFg = getOptimalForeground(state.colors.secondary)
+  const radii = getComputedRadii(state.shape.borderRadius)
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
+  const approved = getApprovedEmojis(state.emojis.approvedIds)
+
+  const doc = {
+    $schema: 'https://tr.designtokens.org/format/',
+    $description: `${state.systemName} design system tokens generated by DESIGN.md Studio (${state.mode} mode)`,
+    color: {
+      background: { $value: state.colors.background, $type: 'color', $description: formatOklch(state.colors.background) },
+      surface: { $value: state.colors.surface, $type: 'color', $description: formatOklch(state.colors.surface) },
+      primary: { $value: state.colors.primary, $type: 'color', $description: formatOklch(state.colors.primary) },
+      primaryForeground: { $value: primaryFg, $type: 'color' },
+      secondary: { $value: state.colors.secondary, $type: 'color', $description: formatOklch(state.colors.secondary) },
+      secondaryForeground: { $value: secondaryFg, $type: 'color' },
+      textPrimary: { $value: state.colors.textPrimary, $type: 'color', $description: formatOklch(state.colors.textPrimary) },
+      textMuted: { $value: state.colors.textMuted, $type: 'color', $description: formatOklch(state.colors.textMuted) },
+      border: { $value: state.colors.border, $type: 'color' },
+      error: { $value: state.colors.error, $type: 'color', $description: formatOklch(state.colors.error) },
+      success: { $value: state.colors.success, $type: 'color', $description: formatOklch(state.colors.success) },
+      focusRing: { $value: state.shape.focusRing.color, $type: 'color' },
+    },
+    typography: {
+      fontFamily: {
+        heading: { $value: [state.typography.headingFont, 'sans-serif'], $type: 'fontFamily' },
+        body: { $value: [state.typography.bodyFont, 'sans-serif'], $type: 'fontFamily' },
+      },
+      fontWeight: {
+        heading: { $value: state.typography.headingWeight, $type: 'fontWeight' },
+      },
+      letterSpacing: {
+        heading: { $value: getTrackingEm(state.typography.letterSpacing), $type: 'dimension' },
+      },
+      scale: Object.fromEntries(
+        fluidSteps.map((s) => [s.id, { $value: s.clampVw, $type: 'dimension' }]),
+      ),
+    },
+    radius: {
+      card: { $value: `${radii.card}px`, $type: 'dimension' },
+      button: { $value: radii.btn === 9999 ? '9999px' : `${radii.btn}px`, $type: 'dimension' },
+      input: { $value: `${radii.input}px`, $type: 'dimension' },
+    },
+    focusRing: {
+      width: { $value: `${state.shape.focusRing.width}px`, $type: 'dimension' },
+      offset: { $value: `${state.shape.focusRing.offset}px`, $type: 'dimension' },
+    },
+    motion: {
+      mode: { $value: state.motion.mode, $type: 'string' },
+      easing: { $value: state.motion.bezier, $type: 'cubicBezier' },
+      spring: {
+        stiffness: { $value: state.motion.spring.stiffness, $type: 'number' },
+        damping: { $value: state.motion.spring.damping, $type: 'number' },
+        mass: { $value: state.motion.spring.mass, $type: 'number' },
+      },
+      duration: {
+        fast: { $value: `${state.motion.durations.fast}ms`, $type: 'duration' },
+        normal: { $value: `${state.motion.durations.normal}ms`, $type: 'duration' },
+        slow: { $value: `${state.motion.durations.slow}ms`, $type: 'duration' },
+      },
+      reducedMotionStrategy: { $value: state.motion.reducedMotionStrategy, $type: 'string' },
+    },
+    emoji: {
+      enabled: { $value: state.emojis.enabled, $type: 'boolean' },
+      engine: { $value: state.emojis.style, $type: 'string' },
+      trigger: { $value: state.emojis.trigger, $type: 'string' },
+      approved: {
+        $value: approved.map((e) => ({ name: e.name, char: e.char, unicode: e.unicode })),
+        $type: 'other',
+      },
+    },
+  }
+
+  return JSON.stringify(doc, null, 2) + '\n'
+}
+
+// ============================================================================
+// 4. CSS Variables (globals.css — :root & .dark blocks)
+// ============================================================================
+
+export function generateCssVariables(state: DesignSystemState): string {
+  const lightColors =
+    state.mode === 'light' ? state.colors : flipColorMode(state.colors, 'light')
+  const darkColors =
+    state.mode === 'dark' ? state.colors : flipColorMode(state.colors, 'dark')
+
   const googleFontsUrl = buildGoogleFontsUrl([
     state.typography.headingFont,
     state.typography.bodyFont,
@@ -548,74 +769,88 @@ export function generateCssVariables(state: DesignSystemState): string {
   const bodyStack = getFontCssStack(state.typography.bodyFont)
   const borderWidthPx = getBorderWidthPx(state.shape.borderWidth)
   const trackingEm = getTrackingEm(state.typography.letterSpacing)
-  const shadowCss = getShadowCss(state.shape.shadowStyle, state.mode, state.colors.border)
+  const lightShadow = getShadowCss(state.shape.shadowStyle, 'light', lightColors.border)
+  const darkShadow = getShadowCss(state.shape.shadowStyle, 'dark', darkColors.border)
   const density = getDensityMetrics(state.components.density)
   const radii = getComputedRadii(state.shape.borderRadius)
-  const hardBorder = state.mode === 'dark' ? state.colors.textPrimary : '#111111'
-  const hardShadow = state.mode === 'dark' ? state.colors.border : '#111111'
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
+
+  const formatColorBlock = (c: typeof state.colors, mode: 'light' | 'dark') => {
+    const pFg = getOptimalForeground(c.primary)
+    const sFg = getOptimalForeground(c.secondary)
+    const focusHex = mode === state.mode ? state.shape.focusRing.color : c.primary
+    return `  color-scheme: ${mode};
+  --color-bg: ${c.background};
+  --color-surface: ${c.surface};
+  --color-primary: ${c.primary};
+  --color-primary-foreground: ${pFg};
+  --color-primary-soft: ${hexToRgba(c.primary, mode === 'dark' ? 0.16 : 0.1)};
+  --color-primary-ring: ${hexToRgba(focusHex, mode === 'dark' ? 0.3 : 0.2)};
+  --color-secondary: ${c.secondary};
+  --color-secondary-foreground: ${sFg};
+  --color-text-primary: ${c.textPrimary};
+  --color-text-muted: ${c.textMuted};
+  --color-border: ${c.border};
+  --color-error: ${c.error};
+  --color-success: ${c.success};
+  --color-focus-ring: ${focusHex};
+  --shadow-card: ${mode === 'dark' ? darkShadow : lightShadow};
+  --color-hard-border: ${mode === 'dark' ? c.textPrimary : '#111111'};
+  --color-hard-shadow: ${mode === 'dark' ? c.border : '#111111'};`
+  }
 
   return `/* ==========================================================================
-   ${state.systemName} — Design System Tokens
-   Generated by DESIGN.md Studio · Paste directly into globals.css
+   ${state.systemName} — globals.css Design Tokens (:root & .dark)
+   Generated by DESIGN.md Studio
    ========================================================================== */
 
 @import url('${googleFontsUrl}');
 
 :root {
-  color-scheme: ${state.mode};
+${formatColorBlock(state.mode === 'light' ? lightColors : darkColors, state.mode)}
 
-  /* Color Palette */
-  --color-bg: ${state.colors.background};
-  --color-surface: ${state.colors.surface};
-  --color-primary: ${state.colors.primary};
-  --color-primary-foreground: ${primaryFg};
-  --color-primary-soft: ${hexToRgba(state.colors.primary, state.mode === 'dark' ? 0.16 : 0.1)};
-  --color-primary-ring: ${hexToRgba(state.colors.primary, state.mode === 'dark' ? 0.28 : 0.2)};
-  --color-secondary: ${state.colors.secondary};
-  --color-secondary-foreground: ${secondaryFg};
-  --color-text-primary: ${state.colors.textPrimary};
-  --color-text-muted: ${state.colors.textMuted};
-  --color-border: ${state.colors.border};
-
-  /* Typography */
+  /* Typography & Fluid Scale */
   --font-heading: ${headingStack};
   --font-body: ${bodyStack};
   --font-weight-heading: ${state.typography.headingWeight};
   --tracking-heading: ${trackingEm};
   --text-base: ${state.typography.baseScale}px;
+${fluidSteps.map((s) => `  ${s.cssVar}: ${s.clampVw};`).join('\n')}
 
-  /* Shape & Depth */
+  /* Shape, Focus Rings & Density (${state.components.density}) */
   --radius-card: ${radii.card}px;
   --radius-button: ${radii.btn === 9999 ? '9999px' : `${radii.btn}px`};
   --radius-input: ${radii.input}px;
   --radius-badge: ${radii.badge === 9999 ? '9999px' : `${radii.badge}px`};
   --border-width: ${borderWidthPx};
-  --shadow-card: ${shadowCss};
-  --color-hard-border: ${hardBorder};
-  --color-hard-shadow: ${hardShadow};
-
-  /* Motion & Easing */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-
-  /* Animated Emoji Scale */
-  --emoji-size-inline: 18px;
-  --emoji-size-accent: 32px;
-  --emoji-size-default: ${state.emojis.sizeScale === 'accent' ? '32px' : '18px'};
-
-  /* Component Density (${state.components.density}) */
+  --focus-ring-width: ${state.shape.focusRing.width}px;
+  --focus-ring-offset: ${state.shape.focusRing.offset}px;
   --space-btn-y: ${density.btnPy};
   --space-btn-x: ${density.btnPx};
   --space-input-y: ${density.inputPy};
   --space-input-x: ${density.inputPx};
   --space-card: ${density.cardPad};
+
+  /* Motion & Animated Emojis */
+  --ease-out: ${getBezierString(state.motion.bezier)};
+  --ease-active: ${getActiveEasingCss(state.motion)};
+  --duration-fast: ${state.motion.durations.fast}ms;
+  --duration-normal: ${state.motion.durations.normal}ms;
+  --duration-slow: ${state.motion.durations.slow}ms;
+  --emoji-size-inline: 18px;
+  --emoji-size-accent: 32px;
+  --emoji-size-default: ${state.emojis.sizeScale === 'accent' ? '32px' : '18px'};
 }
 
-/* Base defaults */
+${state.mode === 'light' ? '.dark' : '.light'} {
+${formatColorBlock(state.mode === 'light' ? darkColors : lightColors, state.mode === 'light' ? 'dark' : 'light')}
+}
+
 body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   font-family: var(--font-body);
-  font-size: var(--text-base);
+  font-size: var(--text-body);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -625,5 +860,12 @@ h1, h2, h3, h4 {
   letter-spacing: var(--tracking-heading);
   color: var(--color-text-primary);
 }
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+${buildReducedMotionCss(state.motion.reducedMotionStrategy)}
 `
 }

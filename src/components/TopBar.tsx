@@ -8,37 +8,53 @@ import {
   Download,
   Eye,
   FileCode2,
+  GitCompareArrows,
   Layers,
+  ShieldAlert,
+  ShieldCheck,
+  Upload,
 } from 'lucide-react'
 import { PRESETS } from '../data/presets'
-import type { DesignSystemState, ViewMode } from '../types/designSystem'
+import type { DesignSystemState, OutputTab, ViewMode } from '../types/designSystem'
+import { EXPORT_META } from './OutputPanel'
 
 interface TopBarProps {
   state: DesignSystemState
   viewMode: ViewMode
+  compareMode: boolean
+  activeOutputTab: OutputTab
+  failingA11yCount: number
   copied: boolean
   onSelectPreset: (presetId: string) => void
   onRandomize: () => void
+  onOpenImport: () => void
+  onToggleCompare: () => void
   onViewModeChange: (mode: ViewMode) => void
-  onCopyMarkdown: () => void
-  onDownloadMarkdown: () => void
+  onCopyActiveExport: () => void
+  onDownloadActiveExport: () => void
 }
 
 export function TopBar({
   state,
   viewMode,
+  compareMode,
+  activeOutputTab,
+  failingA11yCount,
   copied,
   onSelectPreset,
   onRandomize,
+  onOpenImport,
+  onToggleCompare,
   onViewModeChange,
-  onCopyMarkdown,
-  onDownloadMarkdown,
+  onCopyActiveExport,
+  onDownloadActiveExport,
 }: TopBarProps) {
   const [presetOpen, setPresetOpen] = useState(false)
   const [spinningDice, setSpinningDice] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   const activePreset = PRESETS.find((p) => p.id === state.presetId)
+  const exportMeta = EXPORT_META[activeOutputTab]
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -69,24 +85,24 @@ export function TopBar({
 
   return (
     <header className="h-14 shrink-0 bg-[#0c0c0f] border-b border-zinc-800/80 px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
-      {/* Left: Brand + Quick-Start Presets + Randomize */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      {/* Left: Brand + Presets + Randomize + Import + Compare */}
+      <div className="flex items-center gap-2 min-w-0">
         {/* Logo */}
-        <div className="flex items-center gap-2.5 shrink-0 select-none">
+        <div className="flex items-center gap-2 shrink-0 select-none">
           <div className="w-7 h-7 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center">
             <Layers className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
           </div>
-          <div className="flex items-baseline gap-1.5 leading-none">
+          <div className="flex items-baseline gap-1 leading-none">
             <span className="font-mono text-[13px] font-semibold tracking-tight text-zinc-100">
               DESIGN.md
             </span>
-            <span className="text-[12px] font-medium text-zinc-400 hidden sm:inline">
+            <span className="text-[12px] font-medium text-zinc-400 hidden 2xl:inline">
               Studio
             </span>
           </div>
         </div>
 
-        <div className="h-5 w-px bg-zinc-800 hidden sm:block mx-0.5" aria-hidden="true" />
+        <div className="h-5 w-px bg-zinc-800 hidden sm:block" aria-hidden="true" />
 
         {/* Quick-Start Presets Dropdown */}
         <div className="relative" ref={dropdownRef}>
@@ -95,7 +111,7 @@ export function TopBar({
             onClick={() => setPresetOpen((v) => !v)}
             aria-expanded={presetOpen}
             aria-haspopup="listbox"
-            className="studio-press h-8 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-2 cursor-pointer"
+            className="studio-press h-8 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
           >
             <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
               <span
@@ -106,12 +122,8 @@ export function TopBar({
                 className="w-2.5 h-2.5 rounded-[2px] ring-1 ring-white/15"
                 style={{ backgroundColor: state.colors.primary }}
               />
-              <span
-                className="w-2.5 h-2.5 rounded-[2px] ring-1 ring-white/15"
-                style={{ backgroundColor: state.colors.secondary }}
-              />
             </span>
-            <span className="max-w-[115px] sm:max-w-[140px] truncate">
+            <span className="max-w-[92px] xl:max-w-[120px] truncate">
               {activePreset ? activePreset.name : state.systemName || 'Custom'}
             </span>
             <ChevronDown
@@ -129,9 +141,7 @@ export function TopBar({
               className="studio-popover absolute left-0 mt-1.5 w-80 rounded-lg bg-[#121216] border border-zinc-800 shadow-lg shadow-black/40 p-1.5 z-50"
             >
               <div className="px-2.5 py-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-medium text-zinc-400">
-                  Quick-Start Presets
-                </span>
+                <span className="text-[11px] font-medium text-zinc-400">Quick-Start Presets</span>
                 <span className="text-[11px] text-zinc-500 tabular-nums">
                   {PRESETS.length} systems
                 </span>
@@ -157,9 +167,7 @@ export function TopBar({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-zinc-100">
-                            {preset.name}
-                          </span>
+                          <span className="text-xs font-semibold text-zinc-100">{preset.name}</span>
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 capitalize">
                             {preset.state.mode}
                           </span>
@@ -198,13 +206,13 @@ export function TopBar({
           )}
         </div>
 
-        {/* Randomize Button */}
+        {/* Randomize */}
         <button
           type="button"
           onClick={handleDiceClick}
           title="Generate a cohesive, harmonious design system"
           aria-label="Randomize design system"
-          className="studio-press h-8 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-300 hover:text-zinc-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
+          className="studio-press h-8 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-300 hover:text-zinc-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
         >
           <Dices
             aria-hidden="true"
@@ -212,11 +220,39 @@ export function TopBar({
               spinningDice ? 'rotate-180' : ''
             }`}
           />
-          <span className="hidden xl:inline">Randomize</span>
+          <span className="hidden 2xl:inline">Randomize</span>
+        </button>
+
+        {/* Import Parser Modal Trigger */}
+        <button
+          type="button"
+          onClick={onOpenImport}
+          title="Import DESIGN.md or globals.css"
+          aria-label="Import DESIGN.md or globals.css"
+          className="studio-press h-8 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-xs font-medium text-zinc-300 hover:text-zinc-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
+        >
+          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Import</span>
+        </button>
+
+        {/* Compare Mode Toggle */}
+        <button
+          type="button"
+          aria-pressed={compareMode}
+          onClick={onToggleCompare}
+          title="Side-by-side Visual Diff & Remix Comparator"
+          className={`studio-press h-8 px-2 rounded-md border text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer ${
+            compareMode
+              ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+              : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-zinc-100'
+          }`}
+        >
+          <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="hidden xl:inline">Compare</span>
         </button>
       </div>
 
-      {/* Center: View Mode Toggle */}
+      {/* Center: Main View Tabs */}
       <div
         role="tablist"
         aria-label="Workspace view mode"
@@ -225,10 +261,10 @@ export function TopBar({
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'preview'}
+          aria-selected={!compareMode && viewMode === 'preview'}
           onClick={() => onViewModeChange('preview')}
-          className={`h-7 px-2.5 rounded text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-            viewMode === 'preview'
+          className={`h-7 px-2 rounded text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            !compareMode && viewMode === 'preview'
               ? 'bg-zinc-800 text-zinc-100'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
@@ -240,10 +276,37 @@ export function TopBar({
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'split'}
+          aria-selected={!compareMode && viewMode === 'a11y'}
+          onClick={() => onViewModeChange('a11y')}
+          className={`h-7 px-2 rounded text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            !compareMode && viewMode === 'a11y'
+              ? 'bg-zinc-800 text-zinc-100'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          {failingA11yCount > 0 ? (
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+          ) : (
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span className="hidden md:inline">A11y Audit</span>
+          {failingA11yCount > 0 && (
+            <span
+              aria-label={`${failingA11yCount} failing contrast pairs`}
+              className="px-1.5 py-0.2 rounded bg-rose-500/20 border border-rose-500/45 text-[10px] font-semibold text-rose-200 tabular-nums leading-4"
+            >
+              {failingA11yCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!compareMode && viewMode === 'split'}
           onClick={() => onViewModeChange('split')}
-          className={`h-7 px-2.5 rounded text-xs font-medium hidden lg:flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-            viewMode === 'split'
+          className={`h-7 px-2 rounded text-xs font-medium hidden lg:flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            !compareMode && viewMode === 'split'
               ? 'bg-zinc-800 text-zinc-100'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
@@ -255,26 +318,26 @@ export function TopBar({
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'output'}
+          aria-selected={!compareMode && viewMode === 'output'}
           onClick={() => onViewModeChange('output')}
-          className={`h-7 px-2.5 rounded text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
-            viewMode === 'output'
+          className={`h-7 px-2 rounded text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            !compareMode && viewMode === 'output'
               ? 'bg-zinc-800 text-zinc-100'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
           <FileCode2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline xl:hidden">Output</span>
-          <span className="hidden xl:inline">DESIGN.md Output</span>
+          <span className="hidden md:inline">Export Output</span>
         </button>
       </div>
 
-      {/* Right: Primary Export Actions */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right: Dynamic Copy & Download matching active export tab */}
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
-          onClick={onCopyMarkdown}
-          className="studio-press h-8 px-3 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          onClick={onCopyActiveExport}
+          title={`Copy ${exportMeta.filename}`}
+          className="studio-press h-8 px-2.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           {copied ? (
             <>
@@ -284,7 +347,7 @@ export function TopBar({
           ) : (
             <>
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">Copy DESIGN.md</span>
+              <span className="hidden lg:inline">Copy {exportMeta.shortLabel}</span>
               <span className="lg:hidden">Copy</span>
             </>
           )}
@@ -292,13 +355,13 @@ export function TopBar({
 
         <button
           type="button"
-          onClick={onDownloadMarkdown}
-          title="Download DESIGN.md"
-          aria-label="Download DESIGN.md"
-          className="studio-press h-8 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          onClick={onDownloadActiveExport}
+          title={`Download ${exportMeta.filename}`}
+          aria-label={`Download ${exportMeta.filename}`}
+          className="studio-press h-8 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs font-medium text-zinc-200 hover:text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden xl:inline">Download .md</span>
+          <span className="hidden 2xl:inline">Download {exportMeta.ext}</span>
         </button>
       </div>
     </header>

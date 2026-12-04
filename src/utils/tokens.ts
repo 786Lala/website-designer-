@@ -8,6 +8,8 @@ import type {
 } from '../types/designSystem'
 import { getOptimalForeground, hexToRgba } from './color'
 import { getFontCssStack } from './fonts'
+import { getActiveDurationMs, getActiveEasingCss } from './motion'
+import { computeFluidTypeScale } from './typography'
 
 export function getBorderWidthPx(preset: BorderWidthPreset): string {
   switch (preset) {
@@ -53,7 +55,6 @@ export function getShadowCss(
       ? '0 10px 30px -10px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35)'
       : '0 10px 28px -8px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04)'
   }
-  // Hard offset shadow
   const hardColor = mode === 'dark' ? borderHex : '#111111'
   return `4px 4px 0px 0px ${hardColor}`
 }
@@ -110,6 +111,8 @@ export function getComputedRadii(baseRadius: number) {
 export function computePreviewCssVars(state: DesignSystemState): CSSProperties {
   const primaryFg = getOptimalForeground(state.colors.primary)
   const secondaryFg = getOptimalForeground(state.colors.secondary)
+  const errorFg = getOptimalForeground(state.colors.error)
+  const successFg = getOptimalForeground(state.colors.success)
   const borderWidth = getBorderWidthPx(state.shape.borderWidth)
   const tracking = getTrackingEm(state.typography.letterSpacing)
   const shadow = getShadowCss(state.shape.shadowStyle, state.mode, state.colors.border)
@@ -117,6 +120,8 @@ export function computePreviewCssVars(state: DesignSystemState): CSSProperties {
   const radii = getComputedRadii(state.shape.borderRadius)
   const hardBorder = state.mode === 'dark' ? state.colors.textPrimary : '#111111'
   const hardShadowColor = state.mode === 'dark' ? state.colors.border : '#111111'
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
+  const stepMap = Object.fromEntries(fluidSteps.map((s) => [s.id, s.clampCqi]))
 
   const btnShadow =
     state.shape.shadowStyle === 'soft' && state.components.style === 'solid'
@@ -131,17 +136,31 @@ export function computePreviewCssVars(state: DesignSystemState): CSSProperties {
     '--ds-primary': state.colors.primary,
     '--ds-primary-fg': primaryFg,
     '--ds-primary-soft': hexToRgba(state.colors.primary, state.mode === 'dark' ? 0.16 : 0.1),
-    '--ds-primary-ring': hexToRgba(state.colors.primary, state.mode === 'dark' ? 0.28 : 0.2),
+    '--ds-primary-ring': hexToRgba(state.shape.focusRing.color, state.mode === 'dark' ? 0.32 : 0.22),
     '--ds-secondary': state.colors.secondary,
     '--ds-secondary-fg': secondaryFg,
     '--ds-text': state.colors.textPrimary,
     '--ds-text-muted': state.colors.textMuted,
     '--ds-border': state.colors.border,
+    '--ds-error': state.colors.error,
+    '--ds-error-fg': errorFg,
+    '--ds-error-soft': hexToRgba(state.colors.error, state.mode === 'dark' ? 0.16 : 0.1),
+    '--ds-success': state.colors.success,
+    '--ds-success-fg': successFg,
+    '--ds-success-soft': hexToRgba(state.colors.success, state.mode === 'dark' ? 0.16 : 0.1),
+    '--ds-focus-ring-color': state.shape.focusRing.color,
+    '--ds-focus-ring-width': `${state.shape.focusRing.width}px`,
+    '--ds-focus-ring-offset': `${state.shape.focusRing.offset}px`,
     '--ds-font-heading': getFontCssStack(state.typography.headingFont),
     '--ds-font-body': getFontCssStack(state.typography.bodyFont),
     '--ds-heading-weight': String(state.typography.headingWeight),
     '--ds-heading-tracking': tracking,
     '--ds-base-size': `${state.typography.baseScale}px`,
+    '--ds-text-h1': stepMap.h1,
+    '--ds-text-h2': stepMap.h2,
+    '--ds-text-h3': stepMap.h3,
+    '--ds-text-body': stepMap.body,
+    '--ds-text-small': stepMap.small,
     '--ds-radius-card': `${radii.card}px`,
     '--ds-radius-btn': radii.btn === 9999 ? '9999px' : `${radii.btn}px`,
     '--ds-radius-input': `${radii.input}px`,
@@ -157,5 +176,7 @@ export function computePreviewCssVars(state: DesignSystemState): CSSProperties {
     '--ds-card-pad': density.cardPad,
     '--ds-hard-border': hardBorder,
     '--ds-hard-shadow-color': hardShadowColor,
+    '--ds-ease': getActiveEasingCss(state.motion),
+    '--ds-duration': `${getActiveDurationMs(state.motion)}ms`,
   } as CSSProperties
 }

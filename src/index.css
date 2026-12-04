@@ -217,9 +217,21 @@ input[type="range"].studio-range::-moz-range-thumb {
     opacity 140ms ease;
 }
 
-.ds-btn:focus-visible {
-  outline: 2px solid var(--ds-primary);
-  outline-offset: 2px;
+.ds-btn:focus-visible,
+.ds-input:focus-visible,
+.ds-preview-scope [role="switch"]:focus-visible,
+.ds-preview-scope a:focus-visible {
+  outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring-color);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
+.ds-preview-scope[data-simulate-focus="true"] .ds-btn,
+.ds-preview-scope[data-simulate-focus="true"] .ds-input,
+.ds-preview-scope[data-simulate-focus="true"] [role="switch"],
+.ds-preview-scope[data-simulate-focus="true"] .ds-nav-link,
+.ds-preview-scope[data-simulate-focus="true"] .ds-focusable {
+  outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring-color) !important;
+  outline-offset: var(--ds-focus-ring-offset) !important;
 }
 
 /* Primary Button Variants */

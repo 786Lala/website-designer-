@@ -1,17 +1,76 @@
 import { useMemo, useState } from 'react'
-import { Check, Code2, Copy, Download, FileText, WrapText } from 'lucide-react'
+import { Braces, Check, Code2, Copy, Download, FileText, Wind, WrapText } from 'lucide-react'
 import type { OutputTab } from '../types/designSystem'
 
-interface OutputPanelProps {
+export interface ExportArtifacts {
   markdown: string
-  cssVariables: string
+  tailwind: string
+  w3c: string
+  css: string
+}
+
+export const EXPORT_META: Record<
+  OutputTab,
+  { label: string; shortLabel: string; filename: string; mime: string; ext: string; footer: string }
+> = {
+  markdown: {
+    label: 'DESIGN.md',
+    shortLabel: 'DESIGN.md',
+    filename: 'DESIGN.md',
+    mime: 'text/markdown;charset=utf-8',
+    ext: '.md',
+    footer: 'YAML front matter + agent directives for Cursor, Antigravity & Claude Code',
+  },
+  tailwind: {
+    label: 'Tailwind v4 (@theme)',
+    shortLabel: '@theme',
+    filename: 'theme.css',
+    mime: 'text/css;charset=utf-8',
+    ext: '.css',
+    footer: 'Paste directly into src/index.css (Tailwind CSS v4)',
+  },
+  w3c: {
+    label: 'W3C (tokens.json)',
+    shortLabel: 'tokens.json',
+    filename: 'tokens.json',
+    mime: 'application/json;charset=utf-8',
+    ext: '.json',
+    footer: 'W3C Design Tokens Community Group ($value / $type)',
+  },
+  css: {
+    label: 'CSS (globals.css)',
+    shortLabel: 'globals.css',
+    filename: 'globals.css',
+    mime: 'text/css;charset=utf-8',
+    ext: '.css',
+    footer: ':root & .dark blocks ready for globals.css',
+  },
+}
+
+interface OutputPanelProps {
+  artifacts: ExportArtifacts
   activeTab: OutputTab
   onTabChange: (tab: OutputTab) => void
   onCopy: (content: string, label: string) => void
   onDownload: (content: string, filename: string, mime: string) => void
 }
 
-function renderMarkdownLine(line: string, inFence: boolean) {
+function renderMarkdownLine(line: string, inFence: boolean, inYaml: boolean) {
+  if (line.trim() === '---') {
+    return <span className="text-zinc-500">{line}</span>
+  }
+  if (inYaml) {
+    const colon = line.indexOf(':')
+    if (colon > -1) {
+      return (
+        <>
+          <span className="text-sky-300/90">{line.slice(0, colon)}</span>
+          <span className="text-zinc-300">{line.slice(colon)}</span>
+        </>
+      )
+    }
+    return <span className="text-zinc-400">{line}</span>
+  }
   if (line.startsWith('```')) {
     return <span className="text-zinc-500">{line}</span>
   }
@@ -30,9 +89,6 @@ function renderMarkdownLine(line: string, inFence: boolean) {
   if (line.startsWith('> ')) {
     return <span className="text-zinc-200">{line}</span>
   }
-  if (line.startsWith('---')) {
-    return <span className="text-zinc-600">{line}</span>
-  }
   if (line.startsWith('|')) {
     return <span className="text-sky-200/85">{line}</span>
   }
@@ -42,9 +98,6 @@ function renderMarkdownLine(line: string, inFence: boolean) {
   if (line.startsWith("- **DON'T")) {
     return <span className="text-rose-300/90">{line}</span>
   }
-  if (line.startsWith('- ')) {
-    return <span className="text-zinc-300">{line}</span>
-  }
   return <span className="text-zinc-300/90">{line}</span>
 }
 
@@ -53,7 +106,7 @@ function renderCssLine(line: string) {
   if (trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.endsWith('*/')) {
     return <span className="text-zinc-500">{line}</span>
   }
-  if (trimmed.startsWith('@import')) {
+  if (trimmed.startsWith('@')) {
     return <span className="text-sky-300/90">{line}</span>
   }
   if (trimmed.endsWith('{') || trimmed === '}') {
@@ -80,9 +133,39 @@ function renderCssLine(line: string) {
   return <span className="text-zinc-300">{line}</span>
 }
 
+function renderJsonLine(line: string) {
+  const keyMatch = /^(\s*"[^"]+")(\s*:\s*)(.*)$/.exec(line)
+  if (keyMatch) {
+    const [, key, sep, val] = keyMatch
+    const hexMatch = val.match(/#[0-9A-Fa-f]{6}\b/)
+    return (
+      <>
+        <span className="text-sky-300/90">{key}</span>
+        <span className="text-zinc-500">{sep}</span>
+        <span className={val.startsWith('"') ? 'text-emerald-300/90' : 'text-zinc-200'}>
+          {val}
+        </span>
+        {hexMatch && (
+          <span
+            className="inline-block w-2.5 h-2.5 rounded-[2px] ml-2 align-middle ring-1 ring-white/25"
+            style={{ backgroundColor: hexMatch[0] }}
+          />
+        )}
+      </>
+    )
+  }
+  return <span className="text-zinc-400">{line}</span>
+}
+
+const TAB_ITEMS: { id: OutputTab; icon: typeof FileText }[] = [
+  { id: 'markdown', icon: FileText },
+  { id: 'tailwind', icon: Wind },
+  { id: 'w3c', icon: Braces },
+  { id: 'css', icon: Code2 },
+]
+
 export function OutputPanel({
-  markdown,
-  cssVariables,
+  artifacts,
   activeTab,
   onTabChange,
   onCopy,
@@ -91,87 +174,81 @@ export function OutputPanel({
   const [wrapLines, setWrapLines] = useState(true)
   const [localCopied, setLocalCopied] = useState(false)
 
-  const content = activeTab === 'markdown' ? markdown : cssVariables
+  const meta = EXPORT_META[activeTab]
+  const content = artifacts[activeTab]
   const lines = useMemo(() => content.split('\n'), [content])
   const approxTokens = useMemo(() => Math.ceil(content.length / 4), [content])
 
   const handleCopyTab = () => {
-    onCopy(
-      content,
-      activeTab === 'markdown' ? 'DESIGN.md copied to clipboard' : 'CSS Variables copied to clipboard',
-    )
+    onCopy(content, `${meta.filename} copied to clipboard`)
     setLocalCopied(true)
     window.setTimeout(() => setLocalCopied(false), 1800)
   }
 
   const handleDownloadTab = () => {
-    if (activeTab === 'markdown') {
-      onDownload(markdown, 'DESIGN.md', 'text/markdown;charset=utf-8')
-    } else {
-      onDownload(cssVariables, 'design-tokens.css', 'text/css;charset=utf-8')
-    }
+    onDownload(content, meta.filename, meta.mime)
   }
 
   const renderedLines = useMemo(() => {
-    if (activeTab === 'css') {
-      return lines.map((line, i) => ({
-        key: i,
-        content: renderCssLine(line),
-      }))
+    if (activeTab === 'css' || activeTab === 'tailwind') {
+      return lines.map((line, i) => ({ key: i, content: renderCssLine(line) }))
     }
+    if (activeTab === 'w3c') {
+      return lines.map((line, i) => ({ key: i, content: renderJsonLine(line) }))
+    }
+
     let inFence = false
+    let yamlDelimiters = 0
     return lines.map((line, i) => {
-      const isFenceMarker = line.trim().startsWith('```')
-      const rendered = renderMarkdownLine(line, inFence)
-      if (isFenceMarker) {
-        inFence = !inFence
+      const trimmed = line.trim()
+      if (trimmed === '---' && i < 45 && yamlDelimiters < 2) {
+        yamlDelimiters++
+        return { key: i, content: renderMarkdownLine(line, false, false) }
       }
-      return {
-        key: i,
-        content: rendered,
-      }
+      const inYaml = yamlDelimiters === 1
+      const isFenceMarker = trimmed.startsWith('```')
+      const rendered = renderMarkdownLine(line, inFence, inYaml)
+      if (isFenceMarker) inFence = !inFence
+      return { key: i, content: rendered }
     })
   }, [activeTab, lines])
 
   return (
     <div className="flex-1 flex flex-col h-full min-w-0 bg-[#0b0b0e] border-l border-zinc-800/80 overflow-hidden @container">
       {/* Output Tabs & Actions Header */}
-      <div className="h-10 shrink-0 px-3 border-b border-zinc-800/80 bg-[#0e0e11] flex items-center justify-between gap-2">
+      <div className="min-h-10 shrink-0 px-3 py-1.5 border-b border-zinc-800/80 bg-[#0e0e11] flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Export format"
-          className="flex items-center gap-1 min-w-0"
+          className="flex items-center gap-1 min-w-0 overflow-x-auto"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'markdown'}
-            onClick={() => onTabChange('markdown')}
-            className={`h-7 px-2.5 rounded-md text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeTab === 'markdown'
-                ? 'bg-zinc-800 text-zinc-100'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-mono text-[11px]">DESIGN.md</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'css'}
-            onClick={() => onTabChange('css')}
-            className={`h-7 px-2.5 rounded-md text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              activeTab === 'css'
-                ? 'bg-zinc-800 text-zinc-100'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-mono text-[11px] hidden @[500px]:inline">CSS Variables (:root)</span>
-            <span className="font-mono text-[11px] @[500px]:hidden">CSS (:root)</span>
-          </button>
+          {TAB_ITEMS.map((item) => {
+            const Icon = item.icon
+            const itemMeta = EXPORT_META[item.id]
+            const active = activeTab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onTabChange(item.id)}
+                className={`h-7 px-2 rounded-md text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-zinc-800 text-zinc-100'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="font-mono text-[11px] hidden @[640px]:inline">
+                  {itemMeta.label}
+                </span>
+                <span className="font-mono text-[11px] @[640px]:hidden">
+                  {itemMeta.shortLabel}
+                </span>
+              </button>
+            )
+          })}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -187,13 +264,13 @@ export function OutputPanel({
             }`}
           >
             <WrapText className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span className="hidden @[480px]:inline">Wrap</span>
+            <span className="hidden @[520px]:inline">Wrap</span>
           </button>
 
           <button
             type="button"
             onClick={handleCopyTab}
-            className="h-7 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+            className="studio-press h-7 px-2.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
           >
             {localCopied ? (
               <>
@@ -211,14 +288,12 @@ export function OutputPanel({
           <button
             type="button"
             onClick={handleDownloadTab}
-            title={activeTab === 'markdown' ? 'Download DESIGN.md' : 'Download design-tokens.css'}
-            aria-label={activeTab === 'markdown' ? 'Download DESIGN.md' : 'Download design-tokens.css'}
-            className="h-7 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-zinc-100 flex items-center gap-1 transition-colors duration-150 cursor-pointer"
+            title={`Download ${meta.filename}`}
+            aria-label={`Download ${meta.filename}`}
+            className="studio-press h-7 px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-zinc-100 flex items-center gap-1 cursor-pointer"
           >
             <Download className="w-3 h-3" aria-hidden="true" />
-            <span className="hidden sm:inline font-mono">
-              {activeTab === 'markdown' ? '.md' : '.css'}
-            </span>
+            <span className="hidden sm:inline font-mono">{meta.ext}</span>
           </button>
         </div>
       </div>
@@ -251,11 +326,7 @@ export function OutputPanel({
 
       {/* Footer Status Bar */}
       <div className="h-8 shrink-0 px-4 border-t border-zinc-800/80 bg-[#0e0e11] flex items-center justify-between text-[11px] text-zinc-500">
-        <span>
-          {activeTab === 'markdown'
-            ? 'Formatted for Cursor, Antigravity, and Claude Code'
-            : 'Paste directly into globals.css'}
-        </span>
+        <span className="truncate">{meta.footer}</span>
         <div className="flex items-center gap-3 shrink-0 tabular-nums">
           <span>{lines.length} lines</span>
           <span className="hidden sm:inline">~{approxTokens} tokens</span>

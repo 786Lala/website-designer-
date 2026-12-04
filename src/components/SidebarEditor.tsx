@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  Activity,
   AlertTriangle,
   Box,
   Check,
@@ -31,11 +32,15 @@ import type {
   EmojiTrigger,
   HeadingWeight,
   LetterSpacingPreset,
+  ModularRatio,
+  MotionTokens,
   PaddingDensityPreset,
   ShadowStylePreset,
 } from '../types/designSystem'
 import { evaluateContrast, isValidHex, normalizeHex } from '../utils/color'
+import { computeFluidTypeScale, MODULAR_RATIOS } from '../utils/typography'
 import { AnimatedEmoji } from './AnimatedEmoji'
+import { MotionEditor } from './MotionEditor'
 
 interface SidebarEditorProps {
   state: DesignSystemState
@@ -44,6 +49,7 @@ interface SidebarEditorProps {
   onUpdateTypography: (partial: Partial<DesignSystemState['typography']>) => void
   onUpdateShape: (partial: Partial<DesignSystemState['shape']>) => void
   onUpdateComponents: (partial: Partial<DesignSystemState['components']>) => void
+  onUpdateMotion: (partial: Partial<MotionTokens>) => void
   onUpdateEmojis: (partial: Partial<EmojiTokens>) => void
   onToggleApprovedEmoji: (id: string) => void
   onToggleGuardrail: (id: string) => void
@@ -61,6 +67,8 @@ const COLOR_FIELDS: { key: keyof ColorTokens; label: string; varName: string }[]
   { key: 'textPrimary', label: 'Text Primary', varName: '--color-text-primary' },
   { key: 'textMuted', label: 'Text Muted', varName: '--color-text-muted' },
   { key: 'border', label: 'Border', varName: '--color-border' },
+  { key: 'error', label: 'Error', varName: '--color-error' },
+  { key: 'success', label: 'Success', varName: '--color-success' },
 ]
 
 function ColorTokenRow({
@@ -108,10 +116,7 @@ function ColorTokenRow({
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
         <label className="relative w-7 h-7 rounded-md border border-zinc-700/90 overflow-hidden cursor-pointer shadow-inner shrink-0 hover:border-zinc-500 transition-colors">
-          <span
-            className="block w-full h-full"
-            style={{ backgroundColor: value }}
-          />
+          <span className="block w-full h-full" style={{ backgroundColor: value }} />
           <input
             type="color"
             value={normalizeHex(value)}
@@ -128,7 +133,7 @@ function ColorTokenRow({
           maxLength={7}
           spellCheck={false}
           aria-label={`${label} hex value`}
-          className="w-[78px] h-7 px-2 rounded-md bg-zinc-900 border border-zinc-800 focus:border-zinc-500 focus:outline-none text-[11px] font-mono text-zinc-200 uppercase tracking-wide"
+          className="w-[78px] h-7 px-2 rounded-md bg-zinc-900 border border-zinc-800 focus:border-zinc-500 text-[11px] font-mono text-zinc-200 uppercase tracking-wide"
         />
       </div>
     </div>
@@ -159,14 +164,15 @@ function CollapsibleSection({
         className="w-full px-4 py-3 flex items-center justify-between gap-2 hover:bg-zinc-900/50 transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-          <span className="text-xs font-semibold tracking-wide text-zinc-200">
+          <Icon className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+          <span className="text-xs font-semibold tracking-wide text-zinc-200 truncate">
             {title}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {badge}
           <ChevronDown
+            aria-hidden="true"
             className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-150 ${
               open ? 'rotate-180' : ''
             }`}
@@ -193,6 +199,7 @@ function EmojiPickerTile({
   cssMotion,
   trigger,
   respectReducedMotion,
+  simulateReducedMotion,
   onToggle,
 }: {
   emoji: (typeof CURATED_EMOJIS)[number]
@@ -201,6 +208,7 @@ function EmojiPickerTile({
   cssMotion: CssEmojiMotion
   trigger: EmojiTrigger
   respectReducedMotion: boolean
+  simulateReducedMotion: boolean
   onToggle: () => void
 }) {
   const [hovered, setHovered] = useState(false)
@@ -226,6 +234,7 @@ function EmojiPickerTile({
         trigger={trigger}
         sizePx={22}
         respectReducedMotion={respectReducedMotion}
+        simulateReducedMotion={simulateReducedMotion}
         forceActive={hovered}
       />
       {selected && (
@@ -245,6 +254,7 @@ export function SidebarEditor({
   onUpdateTypography,
   onUpdateShape,
   onUpdateComponents,
+  onUpdateMotion,
   onUpdateEmojis,
   onToggleApprovedEmoji,
   onToggleGuardrail,
@@ -258,6 +268,7 @@ export function SidebarEditor({
 
   const contrast = evaluateContrast(state.colors)
   const headingFontInfo = getFontOption(state.typography.headingFont)
+  const fluidSteps = computeFluidTypeScale(state.typography.fluid, state.typography.baseScale)
   const categories = ['Sans', 'Display', 'Serif', 'Mono'] as const
 
   const handleAddRule = (e: React.FormEvent) => {
@@ -293,7 +304,7 @@ export function SidebarEditor({
           onClick={onReset}
           title="Reset to default Linear Dark preset"
           aria-label="Reset to default Linear Dark preset"
-          className="h-7 w-7 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 flex items-center justify-center transition-colors duration-150 shrink-0 cursor-pointer"
+          className="studio-press h-7 w-7 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 flex items-center justify-center shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
@@ -404,7 +415,7 @@ export function SidebarEditor({
             )}
           </div>
 
-          {/* Color Token Rows */}
+          {/* 9 Color Token Rows */}
           <div className="divide-y divide-zinc-800/60">
             {COLOR_FIELDS.map((field) => (
               <ColorTokenRow
@@ -418,13 +429,15 @@ export function SidebarEditor({
           </div>
         </CollapsibleSection>
 
-        {/* 2. TYPOGRAPHY */}
+        {/* 2. TYPOGRAPHY & FLUID CLAMP() SCALE */}
         <CollapsibleSection
-          title="Typography"
+          title="Typography & Fluid Scale"
           icon={Type}
           badge={
             <span className="text-[11px] text-zinc-500 tabular-nums">
-              {state.typography.baseScale}px
+              {state.typography.fluid.enabled
+                ? `clamp · ${state.typography.fluid.ratio}`
+                : `${state.typography.baseScale}px`}
             </span>
           }
         >
@@ -437,9 +450,7 @@ export function SidebarEditor({
               >
                 Heading Font
               </label>
-              <span className="text-[10px] text-zinc-500">
-                {headingFontInfo.category}
-              </span>
+              <span className="text-[10px] text-zinc-500">{headingFontInfo.category}</span>
             </div>
             <select
               id="heading-font-select"
@@ -462,10 +473,7 @@ export function SidebarEditor({
           {/* Body Font */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label
-                htmlFor="body-font-select"
-                className="text-[11px] font-medium text-zinc-400"
-              >
+              <label htmlFor="body-font-select" className="text-[11px] font-medium text-zinc-400">
                 Body Font
               </label>
               <span className="text-[10px] text-zinc-500">
@@ -515,11 +523,6 @@ export function SidebarEditor({
                 </button>
               ))}
             </div>
-            {headingFontInfo.weights.length === 1 && (
-              <p className="text-[10px] text-zinc-500">
-                Note: {headingFontInfo.family} ships in Regular 400 on Google Fonts.
-              </p>
-            )}
           </div>
 
           {/* Letter Spacing */}
@@ -575,17 +578,186 @@ export function SidebarEditor({
               onChange={(e) => onUpdateTypography({ baseScale: Number(e.target.value) })}
               className="studio-range"
             />
-            <div className="flex justify-between text-[10px] text-zinc-500 tabular-nums">
-              <span>14px</span>
-              <span>16px</span>
-              <span>18px</span>
+          </div>
+
+          {/* Fluid clamp() Scale Toggle & Controls */}
+          <div className="rounded-md bg-zinc-900/60 border border-zinc-800 p-2.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-200">Fluid clamp() scale</div>
+                <div className="text-[10px] text-zinc-500">Auto-computed viewport scaling</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={state.typography.fluid.enabled}
+                aria-label="Enable fluid clamp typography scale"
+                onClick={() =>
+                  onUpdateTypography({
+                    fluid: {
+                      ...state.typography.fluid,
+                      enabled: !state.typography.fluid.enabled,
+                    },
+                  })
+                }
+                className={`relative w-9 h-5 rounded-full border transition-colors duration-150 shrink-0 cursor-pointer ${
+                  state.typography.fluid.enabled
+                    ? 'bg-zinc-100 border-zinc-100'
+                    : 'bg-zinc-800 border-zinc-700'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`block w-3.5 h-3.5 rounded-full transition-transform duration-150 ${
+                    state.typography.fluid.enabled
+                      ? 'bg-zinc-950 translate-x-[17px]'
+                      : 'bg-zinc-400 translate-x-[2px]'
+                  }`}
+                />
+              </button>
             </div>
+
+            {state.typography.fluid.enabled && (
+              <div className="space-y-2.5 pt-1 border-t border-zinc-800/80">
+                <div className="space-y-1">
+                  <label htmlFor="modular-ratio-select" className="text-[10px] text-zinc-400 block">
+                    Modular Ratio
+                  </label>
+                  <select
+                    id="modular-ratio-select"
+                    value={state.typography.fluid.ratio}
+                    onChange={(e) =>
+                      onUpdateTypography({
+                        fluid: {
+                          ...state.typography.fluid,
+                          ratio: Number(e.target.value) as ModularRatio,
+                        },
+                      })
+                    }
+                    className="w-full h-7 px-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-100 cursor-pointer"
+                  >
+                    {MODULAR_RATIOS.map((r) => (
+                      <option key={r.value} value={r.value} className="bg-zinc-950">
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label htmlFor="fluid-min-vw" className="text-[10px] text-zinc-400 block">
+                      Min Viewport (px)
+                    </label>
+                    <input
+                      id="fluid-min-vw"
+                      type="number"
+                      min={320}
+                      max={768}
+                      value={state.typography.fluid.minViewport}
+                      onChange={(e) =>
+                        onUpdateTypography({
+                          fluid: {
+                            ...state.typography.fluid,
+                            minViewport: Math.max(320, Number(e.target.value) || 375),
+                          },
+                        })
+                      }
+                      className="w-full h-7 px-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-200 tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="fluid-max-vw" className="text-[10px] text-zinc-400 block">
+                      Max Viewport (px)
+                    </label>
+                    <input
+                      id="fluid-max-vw"
+                      type="number"
+                      min={900}
+                      max={1920}
+                      value={state.typography.fluid.maxViewport}
+                      onChange={(e) =>
+                        onUpdateTypography({
+                          fluid: {
+                            ...state.typography.fluid,
+                            maxViewport: Math.max(900, Number(e.target.value) || 1440),
+                          },
+                        })
+                      }
+                      className="w-full h-7 px-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-200 tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label htmlFor="fluid-min-base" className="text-[10px] text-zinc-400 block">
+                      Min Base (px)
+                    </label>
+                    <input
+                      id="fluid-min-base"
+                      type="number"
+                      min={12}
+                      max={18}
+                      value={state.typography.fluid.minBasePx}
+                      onChange={(e) =>
+                        onUpdateTypography({
+                          fluid: {
+                            ...state.typography.fluid,
+                            minBasePx: Math.max(12, Math.min(20, Number(e.target.value) || 14)),
+                          },
+                        })
+                      }
+                      className="w-full h-7 px-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-200 tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="fluid-max-base" className="text-[10px] text-zinc-400 block">
+                      Max Base (px)
+                    </label>
+                    <input
+                      id="fluid-max-base"
+                      type="number"
+                      min={14}
+                      max={22}
+                      value={state.typography.fluid.maxBasePx}
+                      onChange={(e) =>
+                        onUpdateTypography({
+                          fluid: {
+                            ...state.typography.fluid,
+                            maxBasePx: Math.max(14, Math.min(24, Number(e.target.value) || 16)),
+                          },
+                        })
+                      }
+                      className="w-full h-7 px-2 rounded bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-zinc-200 tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                {/* Compact Formula Table */}
+                <div className="rounded bg-[#0a0a0d] border border-zinc-800/90 divide-y divide-zinc-800/70">
+                  {fluidSteps.map((step) => (
+                    <div
+                      key={step.id}
+                      className="px-2 py-1 flex items-center justify-between gap-2 text-[10px]"
+                    >
+                      <span className="font-semibold text-zinc-300 w-9 shrink-0">
+                        {step.label}
+                      </span>
+                      <code className="font-mono text-zinc-400 truncate" title={step.clampVw}>
+                        {step.clampVw}
+                      </code>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </CollapsibleSection>
 
-        {/* 3. SHAPE & DEPTH */}
+        {/* 3. SHAPE, DEPTH & FOCUS RINGS */}
         <CollapsibleSection
-          title="Shape & Depth"
+          title="Shape, Depth & Focus Rings"
           icon={Box}
           badge={
             <span className="text-[11px] text-zinc-500 tabular-nums">
@@ -616,11 +788,6 @@ export function SidebarEditor({
               onChange={(e) => onUpdateShape({ borderRadius: Number(e.target.value) })}
               className="studio-range"
             />
-            <div className="flex justify-between text-[10px] text-zinc-500 tabular-nums">
-              <span>0px Sharp</span>
-              <span>12px</span>
-              <span>24px Pill</span>
-            </div>
           </div>
 
           {/* Border Width */}
@@ -678,6 +845,73 @@ export function SidebarEditor({
               ))}
             </div>
           </div>
+
+          {/* Keyboard Focus Ring */}
+          <div className="pt-2 border-t border-zinc-800/80 space-y-2">
+            <span className="text-[11px] font-medium text-zinc-300 block">
+              Keyboard Focus Ring
+            </span>
+            <ColorTokenRow
+              label="Ring Color"
+              varName="--color-focus-ring"
+              value={state.shape.focusRing.color}
+              onChange={(hex) =>
+                onUpdateShape({
+                  focusRing: { ...state.shape.focusRing, color: hex },
+                })
+              }
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <span className="text-[10px] text-zinc-400 block">Width</span>
+                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
+                  {([1, 2, 3] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={state.shape.focusRing.width === w}
+                      onClick={() =>
+                        onUpdateShape({
+                          focusRing: { ...state.shape.focusRing, width: w },
+                        })
+                      }
+                      className={`h-6 rounded text-[10px] tabular-nums cursor-pointer ${
+                        state.shape.focusRing.width === w
+                          ? 'bg-zinc-800 text-zinc-100 font-semibold'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {w}px
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] text-zinc-400 block">Offset</span>
+                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
+                  {([0, 2, 4] as const).map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      aria-pressed={state.shape.focusRing.offset === o}
+                      onClick={() =>
+                        onUpdateShape({
+                          focusRing: { ...state.shape.focusRing, offset: o },
+                        })
+                      }
+                      className={`h-6 rounded text-[10px] tabular-nums cursor-pointer ${
+                        state.shape.focusRing.offset === o
+                          ? 'bg-zinc-800 text-zinc-100 font-semibold'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {o}px
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </CollapsibleSection>
 
         {/* 4. BUTTON & INPUT STYLE */}
@@ -685,12 +919,9 @@ export function SidebarEditor({
           title="Button & Input Style"
           icon={SlidersHorizontal}
           badge={
-            <span className="text-[11px] capitalize text-zinc-500">
-              {state.components.style}
-            </span>
+            <span className="text-[11px] capitalize text-zinc-500">{state.components.style}</span>
           }
         >
-          {/* Style Presets */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-medium text-zinc-400 block">Control Style</span>
             <div className="grid grid-cols-2 gap-1.5">
@@ -709,7 +940,7 @@ export function SidebarEditor({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onUpdateComponents({ style: opt.id })}
-                    className={`px-2.5 py-2 rounded-md border text-left transition-colors duration-150 cursor-pointer ${
+                    className={`studio-press px-2.5 py-2 rounded-md border text-left cursor-pointer ${
                       active
                         ? 'bg-zinc-800/90 border-zinc-500 text-zinc-100'
                         : 'bg-zinc-900/60 border-zinc-800/90 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
@@ -723,7 +954,6 @@ export function SidebarEditor({
             </div>
           </div>
 
-          {/* Padding Density */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-medium text-zinc-400 block">Padding Density</span>
             <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
@@ -752,7 +982,22 @@ export function SidebarEditor({
           </div>
         </CollapsibleSection>
 
-        {/* 5. ANIMATED EMOJIS & MICRO-DELIGHT */}
+        {/* 5. MOTION & SPRING PHYSICS */}
+        <CollapsibleSection
+          title="Motion & Spring Physics"
+          icon={Activity}
+          badge={
+            <span className="text-[11px] capitalize text-zinc-500">{state.motion.mode}</span>
+          }
+        >
+          <MotionEditor
+            motion={state.motion}
+            primaryColor={state.colors.primary}
+            onUpdateMotion={onUpdateMotion}
+          />
+        </CollapsibleSection>
+
+        {/* 6. ANIMATED EMOJIS & MICRO-DELIGHT */}
         <CollapsibleSection
           title="Animated Emojis"
           icon={Smile}
@@ -762,7 +1007,6 @@ export function SidebarEditor({
             </span>
           }
         >
-          {/* Enable / Disable Toggle */}
           <div className="flex items-center justify-between gap-3 px-2.5 py-2 rounded-md bg-zinc-900/70 border border-zinc-800">
             <div className="min-w-0">
               <div className="text-xs font-medium text-zinc-200 leading-tight">
@@ -800,11 +1044,11 @@ export function SidebarEditor({
           {!state.emojis.enabled ? (
             <p className="text-[11px] text-zinc-500 leading-relaxed px-0.5">
               When off, <span className="font-mono text-zinc-300">DESIGN.md</span> explicitly
-              instructs AI coding agents: <em>&ldquo;Do not use emojis in UI copy or components.&rdquo;</em>
+              instructs AI coding agents:{' '}
+              <em>&ldquo;Do not use emojis in UI copy or components.&rdquo;</em>
             </p>
           ) : (
             <div className="space-y-3">
-              {/* Emoji Style Picker */}
               <div className="space-y-1.5">
                 <span className="text-[11px] font-medium text-zinc-400 block">Emoji Engine</span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -835,7 +1079,6 @@ export function SidebarEditor({
                 </div>
               </div>
 
-              {/* CSS Keyframe Motion Selector (when CSS Micro-Motion selected) */}
               {state.emojis.style === 'css' && (
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-medium text-zinc-400 block">
@@ -868,7 +1111,6 @@ export function SidebarEditor({
                 </div>
               )}
 
-              {/* Animation Trigger */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-zinc-400">Animation Trigger</span>
@@ -901,7 +1143,6 @@ export function SidebarEditor({
                 </div>
               </div>
 
-              {/* Size Scale */}
               <div className="space-y-1.5">
                 <span className="text-[11px] font-medium text-zinc-400 block">Size Scale</span>
                 <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
@@ -928,26 +1169,28 @@ export function SidebarEditor({
                 </div>
               </div>
 
-              {/* prefers-reduced-motion Accessibility Toggle */}
+              {/* Preview prefers-reduced-motion Toggle */}
               <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md bg-zinc-900/50 border border-zinc-800/80">
                 <div className="min-w-0">
                   <div className="text-[11px] font-medium text-zinc-300 leading-tight">
-                    Respect reduced motion
+                    Preview reduced motion
                   </div>
                   <div className="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">
-                    prefers-reduced-motion
+                    Simulate prefers-reduced-motion
                   </div>
                 </div>
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={state.emojis.respectReducedMotion}
-                  aria-label="Respect prefers-reduced-motion"
+                  aria-checked={state.emojis.previewReducedMotion}
+                  aria-label="Preview prefers-reduced-motion"
                   onClick={() =>
-                    onUpdateEmojis({ respectReducedMotion: !state.emojis.respectReducedMotion })
+                    onUpdateEmojis({
+                      previewReducedMotion: !state.emojis.previewReducedMotion,
+                    })
                   }
                   className={`relative w-9 h-5 rounded-full border transition-colors duration-150 shrink-0 cursor-pointer ${
-                    state.emojis.respectReducedMotion
+                    state.emojis.previewReducedMotion
                       ? 'bg-zinc-200 border-zinc-200'
                       : 'bg-zinc-800 border-zinc-700'
                   }`}
@@ -955,7 +1198,7 @@ export function SidebarEditor({
                   <span
                     aria-hidden="true"
                     className={`block w-3.5 h-3.5 rounded-full transition-transform duration-150 ${
-                      state.emojis.respectReducedMotion
+                      state.emojis.previewReducedMotion
                         ? 'bg-zinc-950 translate-x-[17px]'
                         : 'bg-zinc-400 translate-x-[2px]'
                     }`}
@@ -966,9 +1209,7 @@ export function SidebarEditor({
               {/* Curated Brand Emoji Picker */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-zinc-400">
-                    Approved Brand Set
-                  </span>
+                  <span className="text-[11px] font-medium text-zinc-400">Approved Brand Set</span>
                   <span className="text-[10px] text-zinc-500 tabular-nums">
                     {state.emojis.approvedIds.length} / {CURATED_EMOJIS.length} selected
                   </span>
@@ -983,19 +1224,17 @@ export function SidebarEditor({
                       cssMotion={state.emojis.cssMotion}
                       trigger={state.emojis.trigger}
                       respectReducedMotion={state.emojis.respectReducedMotion}
+                      simulateReducedMotion={state.emojis.previewReducedMotion}
                       onToggle={() => onToggleApprovedEmoji(emoji.id)}
                     />
                   ))}
                 </div>
-                <p className="text-[10px] text-zinc-500 leading-snug">
-                  Hover tiles to preview motion. Click to toggle your approved brand set.
-                </p>
               </div>
             </div>
           )}
         </CollapsibleSection>
 
-        {/* 6. AI GUARDRAILS */}
+        {/* 7. AI GUARDRAILS */}
         <CollapsibleSection
           title="AI Guardrails"
           icon={ShieldCheck}
@@ -1006,7 +1245,8 @@ export function SidebarEditor({
           }
         >
           <p className="text-[11px] text-zinc-500 leading-relaxed">
-            Strict constraints injected into your <span className="font-mono text-zinc-300">DESIGN.md</span> so AI agents never drift.
+            Strict constraints injected into your{' '}
+            <span className="font-mono text-zinc-300">DESIGN.md</span> so AI agents never drift.
           </p>
 
           <div className="space-y-1.5">
@@ -1040,12 +1280,9 @@ export function SidebarEditor({
             })}
           </div>
 
-          {/* Custom User Guardrails */}
           {state.customGuardrails.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="text-[11px] font-medium text-zinc-400">
-                Custom rules
-              </div>
+              <div className="text-[11px] font-medium text-zinc-400">Custom rules</div>
               {state.customGuardrails.map((rule, idx) => (
                 <div
                   key={`${rule}-${idx}`}
@@ -1078,7 +1315,7 @@ export function SidebarEditor({
               type="submit"
               disabled={!customRuleDraft.trim()}
               aria-label="Add custom rule"
-              className="h-8 w-8 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 border border-zinc-700 text-zinc-100 flex items-center justify-center transition-colors duration-150 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="studio-press h-8 w-8 rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 border border-zinc-700 text-zinc-100 flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

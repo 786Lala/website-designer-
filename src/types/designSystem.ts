@@ -8,10 +8,22 @@ export interface ColorTokens {
   textPrimary: string
   textMuted: string
   border: string
+  error: string
+  success: string
 }
 
 export type LetterSpacingPreset = 'tight' | 'normal' | 'wide'
 export type HeadingWeight = 500 | 600 | 700 | 800
+export type ModularRatio = 1.2 | 1.25 | 1.333 | 1.618
+
+export interface FluidScaleConfig {
+  enabled: boolean
+  ratio: ModularRatio
+  minViewport: number // px, e.g. 375
+  maxViewport: number // px, e.g. 1440
+  minBasePx: number // px, e.g. 14
+  maxBasePx: number // px, e.g. 16
+}
 
 export interface TypographyTokens {
   headingFont: string
@@ -19,15 +31,23 @@ export interface TypographyTokens {
   headingWeight: HeadingWeight
   letterSpacing: LetterSpacingPreset
   baseScale: number // px: 14 to 18
+  fluid: FluidScaleConfig
 }
 
 export type BorderWidthPreset = 'none' | 'subtle' | 'bold'
 export type ShadowStylePreset = 'flat' | 'soft' | 'hard'
 
+export interface FocusRingTokens {
+  color: string
+  width: 1 | 2 | 3
+  offset: 0 | 2 | 4
+}
+
 export interface ShapeDepthTokens {
   borderRadius: number // px: 0 to 24
   borderWidth: BorderWidthPreset
   shadowStyle: ShadowStylePreset
+  focusRing: FocusRingTokens
 }
 
 export type ComponentStylePreset = 'solid' | 'outline' | 'ghost' | 'hard-shadow'
@@ -36,6 +56,29 @@ export type PaddingDensityPreset = 'compact' | 'balanced' | 'spacious'
 export interface ComponentStyleTokens {
   style: ComponentStylePreset
   density: PaddingDensityPreset
+}
+
+export type MotionMode = 'bezier' | 'spring'
+export type DurationPreset = 'fast' | 'normal' | 'slow'
+export type ReducedMotionStrategy = 'instant' | 'fade-only' | 'disable-transforms'
+
+export interface SpringPhysicsConfig {
+  stiffness: number // 50 to 500
+  damping: number // 5 to 50
+  mass: number // 0.5 to 3
+}
+
+export interface MotionTokens {
+  mode: MotionMode
+  bezier: [number, number, number, number] // x1, y1, x2, y2
+  spring: SpringPhysicsConfig
+  durationPreset: DurationPreset
+  durations: {
+    fast: number
+    normal: number
+    slow: number
+  }
+  reducedMotionStrategy: ReducedMotionStrategy
 }
 
 export type EmojiStyle = 'noto' | 'css'
@@ -50,6 +93,7 @@ export interface EmojiTokens {
   trigger: EmojiTrigger
   sizeScale: EmojiSizeScale
   respectReducedMotion: boolean
+  previewReducedMotion: boolean
   approvedIds: string[]
 }
 
@@ -61,9 +105,17 @@ export interface DesignSystemState {
   typography: TypographyTokens
   shape: ShapeDepthTokens
   components: ComponentStyleTokens
+  motion: MotionTokens
   emojis: EmojiTokens
-  guardrails: string[] // ids of built-in guardrails
-  customGuardrails: string[] // user-added custom rules
+  guardrails: string[]
+  customGuardrails: string[]
+}
+
+export interface DesignSnapshot {
+  id: string
+  name: string
+  createdAt: string
+  state: DesignSystemState
 }
 
 export interface PresetDefinition {
@@ -91,8 +143,9 @@ export interface GuardrailOption {
   dontRule: string
 }
 
-export type ViewMode = 'preview' | 'split' | 'output'
-export type OutputTab = 'markdown' | 'css'
+export type ViewMode = 'preview' | 'a11y' | 'split' | 'output'
+export type OutputTab = 'markdown' | 'tailwind' | 'w3c' | 'css'
+export type PreviewScene = 'landing' | 'dashboard' | 'states' | 'command'
 
 export interface ContrastCheck {
   label: string
@@ -109,4 +162,34 @@ export interface ContrastAudit {
   hasWarning: boolean
   level: 'AAA' | 'AA' | 'LOW'
   checks: ContrastCheck[]
+}
+
+export interface OklchColor {
+  l: number // 0 to 1
+  c: number // 0 to ~0.37
+  h: number // 0 to 360
+}
+
+export type WcagBadge = 'AAA' | 'AA' | 'AA Large' | 'Fail'
+
+export interface ContrastMatrixCell {
+  fgKey: keyof ColorTokens
+  fgLabel: string
+  fgHex: string
+  bgKey: keyof ColorTokens
+  bgLabel: string
+  bgHex: string
+  ratio: number
+  badge: WcagBadge
+  apcaLc: number
+  isSameToken: boolean
+  passesAA: boolean
+}
+
+export interface ContrastMatrixResult {
+  rows: { key: keyof ColorTokens; label: string; hex: string }[]
+  cols: { key: keyof ColorTokens; label: string; hex: string }[]
+  cells: ContrastMatrixCell[][]
+  failingCount: number
+  totalChecked: number
 }

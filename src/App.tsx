@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { A11yAuditPanel } from './components/A11yAuditPanel'
+import { CompareView } from './components/CompareView'
+import { ImportModal } from './components/ImportModal'
 import { LivePreview } from './components/LivePreview'
-import { OutputPanel } from './components/OutputPanel'
+import { EXPORT_META, OutputPanel } from './components/OutputPanel'
 import { SidebarEditor } from './components/SidebarEditor'
 import { Toast } from './components/Toast'
 import { TopBar } from './components/TopBar'
@@ -9,15 +12,31 @@ import { DEFAULT_STATE, PRESETS } from './data/presets'
 import type {
   ColorMode,
   ColorTokens,
+  DesignSnapshot,
   DesignSystemState,
   EmojiTokens,
+  MotionTokens,
   OutputTab,
   ViewMode,
 } from './types/designSystem'
-import { flipColorMode, generateHarmoniousDesignSystem } from './utils/color'
+import {
+  buildContrastMatrix,
+  flipColorMode,
+  generateHarmoniousDesignSystem,
+} from './utils/color'
 import { loadGoogleFont } from './utils/fonts'
-import { generateCssVariables, generateDesignMd } from './utils/generators'
-import { loadDesignSystem, saveDesignSystem } from './utils/storage'
+import {
+  generateCssVariables,
+  generateDesignMd,
+  generateTailwindTheme,
+  generateW3cTokensJson,
+} from './utils/generators'
+import {
+  loadDesignSystem,
+  loadSnapshots,
+  saveDesignSystem,
+  saveSnapshots,
+} from './utils/storage'
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
@@ -57,8 +76,11 @@ function triggerFileDownload(content: string, filename: string, mime: string) {
 
 export default function App() {
   const [state, setState] = useState<DesignSystemState>(() => loadDesignSystem())
+  const [snapshots, setSnapshots] = useState<DesignSnapshot[]>(() => loadSnapshots())
   const [viewMode, setViewMode] = useState<ViewMode>('preview')
+  const [compareMode, setCompareMode] = useState(false)
   const [outputTab, setOutputTab] = useState<OutputTab>('markdown')
+  const [importOpen, setImportOpen] = useState(false)
   const [sidebarOpenMobile, setSidebarOpenMobile] = useState(false)
   const [copiedTopBar, setCopiedTopBar] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -71,13 +93,17 @@ export default function App() {
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToastMessage(null)
-    }, 2400)
+    }, 2600)
   }, [])
 
-  // Persist to localStorage
+  // Persist active state & snapshots in localStorage
   useEffect(() => {
     saveDesignSystem(state)
   }, [state])
+
+  useEffect(() => {
+    saveSnapshots(snapshots)
+  }, [snapshots])
 
   // Dynamically load selected Google Fonts
   useEffect(() => {
@@ -85,9 +111,28 @@ export default function App() {
     loadGoogleFont(state.typography.bodyFont)
   }, [state.typography.headingFont, state.typography.bodyFont])
 
-  // Generate outputs reactively
-  const markdownOutput = useMemo(() => generateDesignMd(state), [state])
-  const cssOutput = useMemo(() => generateCssVariables(state), [state])
+  // Preload preset fonts when Compare mode opens
+  useEffect(() => {
+    if (!compareMode) return
+    for (const p of PRESETS) {
+      loadGoogleFont(p.state.typography.headingFont)
+      loadGoogleFont(p.state.typography.bodyFont)
+    }
+  }, [compareMode])
+
+  // Live Contrast Matrix for A11y Audit & TopBar badge
+  const contrastMatrix = useMemo(() => buildContrastMatrix(state.colors), [state.colors])
+
+  // Multi-Format Compiler Artifacts
+  const exportArtifacts = useMemo(
+    () => ({
+      markdown: generateDesignMd(state),
+      tailwind: generateTailwindTheme(state),
+      w3c: generateW3cTokensJson(state),
+      css: generateCssVariables(state),
+    }),
+    [state],
+  )
 
   const handleSelectPreset = useCallback(
     (presetId: string) => {
@@ -122,11 +167,16 @@ export default function App() {
   const handleSwitchMode = useCallback((mode: ColorMode) => {
     setState((prev) => {
       if (prev.mode === mode) return prev
+      const flipped = flipColorMode(prev.colors, mode)
       return {
         ...prev,
         presetId: 'custom',
         mode,
-        colors: flipColorMode(prev.colors, mode),
+        colors: flipped,
+        shape: {
+          ...prev.shape,
+          focusRing: { ...prev.shape.focusRing, color: flipped.primary },
+        },
       }
     })
   }, [])
@@ -160,6 +210,14 @@ export default function App() {
     },
     [],
   )
+
+  const handleUpdateMotion = useCallback((partial: Partial<MotionTokens>) => {
+    setState((prev) => ({
+      ...prev,
+      presetId: 'custom',
+      motion: { ...prev.motion, ...partial },
+    }))
+  }, [])
 
   const handleUpdateEmojis = useCallback((partial: Partial<EmojiTokens>) => {
     setState((prev) => ({
@@ -215,16 +273,78 @@ export default function App() {
   }, [])
 
   const handleUpdateSystemName = useCallback((name: string) => {
-    setState((prev) => ({
-      ...prev,
-      systemName: name,
-    }))
+    setState((prev) => ({ ...prev, systemName: name }))
   }, [])
 
   const handleReset = useCallback(() => {
     setState(DEFAULT_STATE)
     showToast('Reset to default Linear Dark preset')
   }, [showToast])
+
+  const handleViewModeChange = useCallback((mode: ViewMode) => {
+    setCompareMode(false)
+    setViewMode(mode)
+  }, [])
+
+  const handleAutoFixToken = useCallback(
+    (tokenKey: keyof ColorTokens, newHex: string, message: string) => {
+      setState((prev) => ({
+        ...prev,
+        presetId: 'custom',
+        colors: { ...prev.colors, [tokenKey]: newHex },
+      }))
+      showToast(message)
+    },
+    [showToast],
+  )
+
+  const handleAutoFixAll = useCallback(
+    (updates: Partial<ColorTokens>, count: number) => {
+      setState((prev) => ({
+        ...prev,
+        presetId: 'custom',
+        colors: { ...prev.colors, ...updates },
+      }))
+      showToast(`OKLCH Auto-Fixed ${count} failing foreground token${count === 1 ? '' : 's'}`)
+    },
+    [showToast],
+  )
+
+  const handleSaveSnapshot = useCallback(() => {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const snap: DesignSnapshot = {
+      id: `snap-${Date.now()}`,
+      name: `${state.systemName || 'Custom'} (${time})`,
+      createdAt: new Date().toISOString(),
+      state: JSON.parse(JSON.stringify(state)) as DesignSystemState,
+    }
+    setSnapshots((prev) => [snap, ...prev].slice(0, 12))
+    showToast(`Saved snapshot "${snap.name}"`)
+  }, [state, showToast])
+
+  const handleDeleteSnapshot = useCallback(
+    (id: string) => {
+      setSnapshots((prev) => prev.filter((s) => s.id !== id))
+      showToast('Deleted snapshot')
+    },
+    [showToast],
+  )
+
+  const handlePullCompareToken = useCallback(
+    (updater: (prev: DesignSystemState) => DesignSystemState, label: string) => {
+      setState(updater)
+      showToast(label)
+    },
+    [showToast],
+  )
+
+  const handleApplyImport = useCallback(
+    (nextState: DesignSystemState, matchedCount: number) => {
+      setState(nextState)
+      showToast(`Imported ${matchedCount} tokens into studio`)
+    },
+    [showToast],
+  )
 
   const handleCopyContent = useCallback(
     async (content: string, toastText: string) => {
@@ -234,21 +354,23 @@ export default function App() {
     [showToast],
   )
 
-  const handleCopyMarkdownTopBar = useCallback(async () => {
-    const ok = await copyTextToClipboard(markdownOutput)
+  const handleCopyActiveTopBar = useCallback(async () => {
+    const meta = EXPORT_META[outputTab]
+    const ok = await copyTextToClipboard(exportArtifacts[outputTab])
     if (ok) {
       setCopiedTopBar(true)
-      showToast('DESIGN.md copied to clipboard')
+      showToast(`${meta.filename} copied to clipboard`)
       window.setTimeout(() => setCopiedTopBar(false), 1800)
     } else {
       showToast('Unable to access clipboard')
     }
-  }, [markdownOutput, showToast])
+  }, [exportArtifacts, outputTab, showToast])
 
-  const handleDownloadMarkdown = useCallback(() => {
-    triggerFileDownload(markdownOutput, 'DESIGN.md', 'text/markdown;charset=utf-8')
-    showToast('Downloaded DESIGN.md')
-  }, [markdownOutput, showToast])
+  const handleDownloadActiveTopBar = useCallback(() => {
+    const meta = EXPORT_META[outputTab]
+    triggerFileDownload(exportArtifacts[outputTab], meta.filename, meta.mime)
+    showToast(`Downloaded ${meta.filename}`)
+  }, [exportArtifacts, outputTab, showToast])
 
   const handleDownloadCustom = useCallback(
     (content: string, filename: string, mime: string) => {
@@ -263,12 +385,17 @@ export default function App() {
       <TopBar
         state={state}
         viewMode={viewMode}
+        compareMode={compareMode}
+        activeOutputTab={outputTab}
+        failingA11yCount={contrastMatrix.failingCount}
         copied={copiedTopBar}
         onSelectPreset={handleSelectPreset}
         onRandomize={handleRandomize}
-        onViewModeChange={setViewMode}
-        onCopyMarkdown={handleCopyMarkdownTopBar}
-        onDownloadMarkdown={handleDownloadMarkdown}
+        onOpenImport={() => setImportOpen(true)}
+        onToggleCompare={() => setCompareMode((v) => !v)}
+        onViewModeChange={handleViewModeChange}
+        onCopyActiveExport={handleCopyActiveTopBar}
+        onDownloadActiveExport={handleDownloadActiveTopBar}
       />
 
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
@@ -281,18 +408,18 @@ export default function App() {
         >
           {sidebarOpenMobile ? (
             <>
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
               <span>Close Tokens</span>
             </>
           ) : (
             <>
-              <PanelLeftOpen className="w-4 h-4" />
+              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
               <span>Edit Tokens</span>
             </>
           )}
         </button>
 
-        {/* Left Sidebar: Visual Token Editor */}
+        {/* Left Sidebar: 7-Section Visual Token Editor */}
         <div
           className={`${
             sidebarOpenMobile
@@ -307,6 +434,7 @@ export default function App() {
             onUpdateTypography={handleUpdateTypography}
             onUpdateShape={handleUpdateShape}
             onUpdateComponents={handleUpdateComponents}
+            onUpdateMotion={handleUpdateMotion}
             onUpdateEmojis={handleUpdateEmojis}
             onToggleApprovedEmoji={handleToggleApprovedEmoji}
             onToggleGuardrail={handleToggleGuardrail}
@@ -317,40 +445,59 @@ export default function App() {
           />
         </div>
 
-        {/* Main Workspace: Live Preview &/or Output */}
+        {/* Main Workspace */}
         <main className="flex-1 flex min-w-0 h-full overflow-hidden">
-          {(viewMode === 'preview' || viewMode === 'split') && (
-            <div
-              className={
-                viewMode === 'split'
-                  ? 'flex-1 min-w-0 h-full flex'
-                  : 'flex-1 min-w-0 h-full flex'
-              }
-            >
-              <LivePreview state={state} />
-            </div>
-          )}
+          {compareMode ? (
+            <CompareView
+              current={state}
+              snapshots={snapshots}
+              onSaveSnapshot={handleSaveSnapshot}
+              onDeleteSnapshot={handleDeleteSnapshot}
+              onPullToken={handlePullCompareToken}
+            />
+          ) : viewMode === 'a11y' ? (
+            <A11yAuditPanel
+              colors={state.colors}
+              matrix={contrastMatrix}
+              onAutoFixToken={handleAutoFixToken}
+              onAutoFixAll={handleAutoFixAll}
+            />
+          ) : (
+            <>
+              {(viewMode === 'preview' || viewMode === 'split') && (
+                <div className="flex-1 min-w-0 h-full flex">
+                  <LivePreview state={state} />
+                </div>
+              )}
 
-          {(viewMode === 'output' || viewMode === 'split') && (
-            <div
-              className={
-                viewMode === 'split'
-                  ? 'w-[42%] xl:w-[44%] min-w-[360px] max-w-[620px] h-full hidden lg:flex'
-                  : 'flex-1 min-w-0 h-full flex'
-              }
-            >
-              <OutputPanel
-                markdown={markdownOutput}
-                cssVariables={cssOutput}
-                activeTab={outputTab}
-                onTabChange={setOutputTab}
-                onCopy={handleCopyContent}
-                onDownload={handleDownloadCustom}
-              />
-            </div>
+              {(viewMode === 'output' || viewMode === 'split') && (
+                <div
+                  className={
+                    viewMode === 'split'
+                      ? 'w-[42%] xl:w-[44%] min-w-[360px] max-w-[620px] h-full hidden lg:flex'
+                      : 'flex-1 min-w-0 h-full flex'
+                  }
+                >
+                  <OutputPanel
+                    artifacts={exportArtifacts}
+                    activeTab={outputTab}
+                    onTabChange={setOutputTab}
+                    onCopy={handleCopyContent}
+                    onDownload={handleDownloadCustom}
+                  />
+                </div>
+              )}
+            </>
           )}
         </main>
       </div>
+
+      <ImportModal
+        open={importOpen}
+        currentState={state}
+        onClose={() => setImportOpen(false)}
+        onApplyImport={handleApplyImport}
+      />
 
       <Toast message={toastMessage} />
     </div>
