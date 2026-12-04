@@ -10,10 +10,12 @@ import {
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  Smile,
   Sun,
   Type,
   X,
 } from 'lucide-react'
+import { CURATED_EMOJIS } from '../data/emojis'
 import { FONT_OPTIONS, getFontOption } from '../data/fonts'
 import { GUARDRAIL_OPTIONS } from '../data/guardrails'
 import type {
@@ -21,13 +23,19 @@ import type {
   ColorMode,
   ColorTokens,
   ComponentStylePreset,
+  CssEmojiMotion,
   DesignSystemState,
+  EmojiSizeScale,
+  EmojiStyle,
+  EmojiTokens,
+  EmojiTrigger,
   HeadingWeight,
   LetterSpacingPreset,
   PaddingDensityPreset,
   ShadowStylePreset,
 } from '../types/designSystem'
 import { evaluateContrast, isValidHex, normalizeHex } from '../utils/color'
+import { AnimatedEmoji } from './AnimatedEmoji'
 
 interface SidebarEditorProps {
   state: DesignSystemState
@@ -36,6 +44,8 @@ interface SidebarEditorProps {
   onUpdateTypography: (partial: Partial<DesignSystemState['typography']>) => void
   onUpdateShape: (partial: Partial<DesignSystemState['shape']>) => void
   onUpdateComponents: (partial: Partial<DesignSystemState['components']>) => void
+  onUpdateEmojis: (partial: Partial<EmojiTokens>) => void
+  onToggleApprovedEmoji: (id: string) => void
   onToggleGuardrail: (id: string) => void
   onAddCustomGuardrail: (rule: string) => void
   onRemoveCustomGuardrail: (index: number) => void
@@ -176,6 +186,58 @@ function radiusDescriptor(px: number): string {
   return 'Pill'
 }
 
+function EmojiPickerTile({
+  emoji,
+  selected,
+  styleMode,
+  cssMotion,
+  trigger,
+  respectReducedMotion,
+  onToggle,
+}: {
+  emoji: (typeof CURATED_EMOJIS)[number]
+  selected: boolean
+  styleMode: EmojiStyle
+  cssMotion: CssEmojiMotion
+  trigger: EmojiTrigger
+  respectReducedMotion: boolean
+  onToggle: () => void
+}) {
+  const [hovered, setHovered] = useState(false)
+
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      title={`${emoji.name} (${emoji.codepoint}) — ${emoji.usageHint}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={onToggle}
+      className={`studio-press relative h-10 rounded-md border flex items-center justify-center cursor-pointer ${
+        selected
+          ? 'bg-zinc-800/90 border-zinc-400/80'
+          : 'bg-zinc-900/50 border-zinc-800/90 hover:border-zinc-700 hover:bg-zinc-900'
+      }`}
+    >
+      <AnimatedEmoji
+        emoji={emoji}
+        styleMode={styleMode}
+        cssMotion={cssMotion}
+        trigger={trigger}
+        sizePx={22}
+        respectReducedMotion={respectReducedMotion}
+        forceActive={hovered}
+      />
+      {selected && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-zinc-100"
+        />
+      )}
+    </button>
+  )
+}
+
 export function SidebarEditor({
   state,
   onUpdateColors,
@@ -183,6 +245,8 @@ export function SidebarEditor({
   onUpdateTypography,
   onUpdateShape,
   onUpdateComponents,
+  onUpdateEmojis,
+  onToggleApprovedEmoji,
   onToggleGuardrail,
   onAddCustomGuardrail,
   onRemoveCustomGuardrail,
@@ -688,7 +752,250 @@ export function SidebarEditor({
           </div>
         </CollapsibleSection>
 
-        {/* 5. AI GUARDRAILS */}
+        {/* 5. ANIMATED EMOJIS & MICRO-DELIGHT */}
+        <CollapsibleSection
+          title="Animated Emojis"
+          icon={Smile}
+          badge={
+            <span className="text-[11px] text-zinc-400 tabular-nums">
+              {state.emojis.enabled ? `${state.emojis.approvedIds.length} approved` : 'Off'}
+            </span>
+          }
+        >
+          {/* Enable / Disable Toggle */}
+          <div className="flex items-center justify-between gap-3 px-2.5 py-2 rounded-md bg-zinc-900/70 border border-zinc-800">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-zinc-200 leading-tight">
+                Enable animated emojis
+              </div>
+              <div className="text-[10px] text-zinc-500 mt-0.5">
+                {state.emojis.enabled
+                  ? 'Tasteful micro-delight tokens active'
+                  : 'AI instructed to ban all UI emojis'}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={state.emojis.enabled}
+              aria-label="Enable animated emojis"
+              onClick={() => onUpdateEmojis({ enabled: !state.emojis.enabled })}
+              className={`relative w-10 h-5.5 rounded-full border transition-colors duration-150 shrink-0 cursor-pointer ${
+                state.emojis.enabled
+                  ? 'bg-zinc-100 border-zinc-100'
+                  : 'bg-zinc-800 border-zinc-700'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`block w-4 h-4 rounded-full transition-transform duration-150 ${
+                  state.emojis.enabled
+                    ? 'bg-zinc-950 translate-x-[19px]'
+                    : 'bg-zinc-400 translate-x-[2px]'
+                }`}
+              />
+            </button>
+          </div>
+
+          {!state.emojis.enabled ? (
+            <p className="text-[11px] text-zinc-500 leading-relaxed px-0.5">
+              When off, <span className="font-mono text-zinc-300">DESIGN.md</span> explicitly
+              instructs AI coding agents: <em>&ldquo;Do not use emojis in UI copy or components.&rdquo;</em>
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {/* Emoji Style Picker */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-medium text-zinc-400 block">Emoji Engine</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'noto', label: 'Google Noto CDN', desc: 'Animated WebP' },
+                      { id: 'css', label: 'CSS Micro-Motion', desc: 'System + keyframes' },
+                    ] as { id: EmojiStyle; label: string; desc: string }[]
+                  ).map((opt) => {
+                    const active = state.emojis.style === opt.id
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onUpdateEmojis({ style: opt.id })}
+                        className={`studio-press px-2.5 py-2 rounded-md border text-left cursor-pointer ${
+                          active
+                            ? 'bg-zinc-800/90 border-zinc-500 text-zinc-100'
+                            : 'bg-zinc-900/60 border-zinc-800/90 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold leading-tight">{opt.label}</div>
+                        <div className="text-[10px] text-zinc-500 mt-0.5">{opt.desc}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* CSS Keyframe Motion Selector (when CSS Micro-Motion selected) */}
+              {state.emojis.style === 'css' && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-zinc-400 block">
+                    CSS Keyframe Motion
+                  </span>
+                  <div className="grid grid-cols-4 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
+                    {(
+                      [
+                        { id: 'wiggle', label: 'Wiggle' },
+                        { id: 'float', label: 'Float' },
+                        { id: 'pop', label: 'Pop' },
+                        { id: 'pulse', label: 'Pulse' },
+                      ] as { id: CssEmojiMotion; label: string }[]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={state.emojis.cssMotion === opt.id}
+                        onClick={() => onUpdateEmojis({ cssMotion: opt.id })}
+                        className={`h-7 rounded text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                          state.emojis.cssMotion === opt.id
+                            ? 'bg-zinc-800 text-zinc-100'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Animation Trigger */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-zinc-400">Animation Trigger</span>
+                  {state.emojis.trigger === 'hover' && (
+                    <span className="text-[10px] text-zinc-500">Recommended</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
+                  {(
+                    [
+                      { id: 'hover', label: 'On Hover' },
+                      { id: 'loop', label: 'Subtle Loop' },
+                      { id: 'static', label: 'Static' },
+                    ] as { id: EmojiTrigger; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={state.emojis.trigger === opt.id}
+                      onClick={() => onUpdateEmojis({ trigger: opt.id })}
+                      className={`h-7 rounded text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                        state.emojis.trigger === opt.id
+                          ? 'bg-zinc-800 text-zinc-100'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Size Scale */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-medium text-zinc-400 block">Size Scale</span>
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-zinc-900 border border-zinc-800">
+                  {(
+                    [
+                      { id: 'inline', label: 'Inline · 16–20px' },
+                      { id: 'accent', label: 'Accent · 28–36px' },
+                    ] as { id: EmojiSizeScale; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={state.emojis.sizeScale === opt.id}
+                      onClick={() => onUpdateEmojis({ sizeScale: opt.id })}
+                      className={`h-7 rounded text-[11px] font-medium tabular-nums transition-colors duration-150 cursor-pointer ${
+                        state.emojis.sizeScale === opt.id
+                          ? 'bg-zinc-800 text-zinc-100'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* prefers-reduced-motion Accessibility Toggle */}
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md bg-zinc-900/50 border border-zinc-800/80">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-zinc-300 leading-tight">
+                    Respect reduced motion
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">
+                    prefers-reduced-motion
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state.emojis.respectReducedMotion}
+                  aria-label="Respect prefers-reduced-motion"
+                  onClick={() =>
+                    onUpdateEmojis({ respectReducedMotion: !state.emojis.respectReducedMotion })
+                  }
+                  className={`relative w-9 h-5 rounded-full border transition-colors duration-150 shrink-0 cursor-pointer ${
+                    state.emojis.respectReducedMotion
+                      ? 'bg-zinc-200 border-zinc-200'
+                      : 'bg-zinc-800 border-zinc-700'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block w-3.5 h-3.5 rounded-full transition-transform duration-150 ${
+                      state.emojis.respectReducedMotion
+                        ? 'bg-zinc-950 translate-x-[17px]'
+                        : 'bg-zinc-400 translate-x-[2px]'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Curated Brand Emoji Picker */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-zinc-400">
+                    Approved Brand Set
+                  </span>
+                  <span className="text-[10px] text-zinc-500 tabular-nums">
+                    {state.emojis.approvedIds.length} / {CURATED_EMOJIS.length} selected
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {CURATED_EMOJIS.map((emoji) => (
+                    <EmojiPickerTile
+                      key={emoji.id}
+                      emoji={emoji}
+                      selected={state.emojis.approvedIds.includes(emoji.id)}
+                      styleMode={state.emojis.style}
+                      cssMotion={state.emojis.cssMotion}
+                      trigger={state.emojis.trigger}
+                      respectReducedMotion={state.emojis.respectReducedMotion}
+                      onToggle={() => onToggleApprovedEmoji(emoji.id)}
+                    />
+                  ))}
+                </div>
+                <p className="text-[10px] text-zinc-500 leading-snug">
+                  Hover tiles to preview motion. Click to toggle your approved brand set.
+                </p>
+              </div>
+            </div>
+          )}
+        </CollapsibleSection>
+
+        {/* 6. AI GUARDRAILS */}
         <CollapsibleSection
           title="AI Guardrails"
           icon={ShieldCheck}

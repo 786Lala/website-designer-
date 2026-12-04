@@ -10,6 +10,7 @@ import type {
   ColorMode,
   ColorTokens,
   DesignSystemState,
+  EmojiTokens,
   OutputTab,
   ViewMode,
 } from './types/designSystem'
@@ -160,6 +161,30 @@ export default function App() {
     [],
   )
 
+  const handleUpdateEmojis = useCallback((partial: Partial<EmojiTokens>) => {
+    setState((prev) => ({
+      ...prev,
+      presetId: 'custom',
+      emojis: { ...prev.emojis, ...partial },
+    }))
+  }, [])
+
+  const handleToggleApprovedEmoji = useCallback((id: string) => {
+    setState((prev) => {
+      const exists = prev.emojis.approvedIds.includes(id)
+      return {
+        ...prev,
+        presetId: 'custom',
+        emojis: {
+          ...prev.emojis,
+          approvedIds: exists
+            ? prev.emojis.approvedIds.filter((item) => item !== id)
+            : [...prev.emojis.approvedIds, id],
+        },
+      }
+    })
+  }, [])
+
   const handleToggleGuardrail = useCallback((id: string) => {
     setState((prev) => {
       const exists = prev.guardrails.includes(id)
@@ -282,6 +307,8 @@ export default function App() {
             onUpdateTypography={handleUpdateTypography}
             onUpdateShape={handleUpdateShape}
             onUpdateComponents={handleUpdateComponents}
+            onUpdateEmojis={handleUpdateEmojis}
+            onToggleApprovedEmoji={handleToggleApprovedEmoji}
             onToggleGuardrail={handleToggleGuardrail}
             onAddCustomGuardrail={handleAddCustomGuardrail}
             onRemoveCustomGuardrail={handleRemoveCustomGuardrail}

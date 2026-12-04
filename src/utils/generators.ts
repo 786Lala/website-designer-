@@ -1,7 +1,8 @@
+import { getApprovedEmojis } from '../data/emojis'
 import { getFontOption } from '../data/fonts'
 import { GUARDRAIL_OPTIONS } from '../data/guardrails'
 import { PRESETS } from '../data/presets'
-import type { DesignSystemState } from '../types/designSystem'
+import type { CssEmojiMotion, DesignSystemState } from '../types/designSystem'
 import { evaluateContrast, getOptimalForeground, hexToRgba } from './color'
 import { buildGoogleFontsUrl, getFontCssStack } from './fonts'
 import {
@@ -107,6 +108,200 @@ function getInputSpec(state: DesignSystemState): string {
   }
 }
 
+function getCssEmojiKeyframeBlock(motion: CssEmojiMotion): string {
+  switch (motion) {
+    case 'wiggle':
+      return `@keyframes emoji-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-11deg); }
+  45% { transform: rotate(12deg); }
+  70% { transform: rotate(-6deg); }
+}`
+    case 'float':
+      return `@keyframes emoji-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}`
+    case 'pop':
+      return `@keyframes emoji-pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.2); }
+  70% { transform: scale(0.95); }
+}`
+    case 'pulse':
+      return `@keyframes emoji-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}`
+  }
+}
+
+function buildEmojiSection(state: DesignSystemState): string {
+  const { emojis } = state
+  if (!emojis.enabled) {
+    return `## 5. Animated Emojis & Motion
+
+> **EMOJI POLICY: DISABLED.**
+> Do not use emojis in UI copy or components. Use crisp SVG icons (Lucide / Heroicons) exclusively across headings, buttons, badges, cards, and empty states.`
+  }
+
+  const approved = getApprovedEmojis(emojis.approvedIds)
+  const triggerLabel =
+    emojis.trigger === 'hover'
+      ? 'On Hover (recommended — static at rest, animates on pointer hover)'
+      : emojis.trigger === 'loop'
+        ? 'Subtle Loop (continuous gentle motion on accent surfaces only)'
+        : 'Static (no animation — crisp still frame only)'
+  const sizeLabel =
+    emojis.sizeScale === 'inline'
+      ? 'Inline (`16px–20px` / `1.25em` next to headings, badges, and buttons)'
+      : 'Accent (`28px–36px` in feature cards and empty states; `18px` inline)'
+  const defaultPx = emojis.sizeScale === 'accent' ? 32 : 18
+
+  const approvedTable =
+    approved.length > 0
+      ? `| Emoji | Name | Unicode Hex | Noto CDN Path | Recommended Placement |
+| :--- | :--- | :--- | :--- | :--- |
+${approved
+  .map(
+    (e) =>
+      `| ${e.char} | ${e.name} | \`${e.codepoint}\` | \`${e.unicode}\` | ${e.usageHint} |`,
+  )
+  .join('\n')}`
+      : '_No brand emojis selected yet — select approved emojis in DESIGN.md Studio before using emojis in UI._'
+
+  const snippet =
+    emojis.style === 'noto'
+      ? `### Implementation Snippet (\`<AnimatedEmoji />\` — Google Noto Animated CDN)
+
+\`\`\`tsx
+import { useState } from 'react';
+
+interface AnimatedEmojiProps {
+  unicode: string; // e.g. "${approved[0]?.unicode ?? '2728'}"
+  fallback: string; // e.g. "${approved[0]?.char ?? '✨'}"
+  label: string;
+  size?: number; // ${defaultPx}px (${emojis.sizeScale})
+  active?: boolean;
+}
+
+export function AnimatedEmoji({
+  unicode,
+  fallback,
+  label,
+  size = ${defaultPx},
+  active = false,
+}: AnimatedEmojiProps) {
+  const [hovered, setHovered] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const animate =
+    ${emojis.respectReducedMotion ? '!prefersReduced && ' : ''}${
+      emojis.trigger === 'static'
+        ? 'false'
+        : emojis.trigger === 'loop'
+          ? 'true'
+          : '(hovered || active)'
+    };
+
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.84) }}
+      className="inline-flex items-center justify-center shrink-0 align-middle leading-none"
+    >
+      {animate && !failed ? (
+        <img
+          src={\`https://fonts.gstatic.com/s/e/notoemoji/latest/\${unicode}/512.webp\`}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-contain pointer-events-none"
+        />
+      ) : (
+        <span aria-hidden="true">{fallback}</span>
+      )}
+    </span>
+  );
+}
+\`\`\``
+      : `### Implementation Snippet (\`<AnimatedEmoji />\` — CSS Micro-Motion: \`${emojis.cssMotion}\`)
+
+\`\`\`css
+${getCssEmojiKeyframeBlock(emojis.cssMotion)}
+
+.animated-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: ${defaultPx}px;
+  height: ${defaultPx}px;
+  font-size: ${Math.round(defaultPx * 0.84)}px;
+  line-height: 1;
+  transform-origin: center;
+  ${
+    emojis.trigger === 'loop'
+      ? `animation: emoji-${emojis.cssMotion} 1200ms var(--ease-out) infinite;`
+      : '/* Static at rest */'
+  }
+}
+${
+  emojis.trigger === 'hover'
+    ? `
+@media (hover: hover) and (pointer: fine) {
+  .animated-emoji:hover,
+  .group:hover .animated-emoji {
+    animation: emoji-${emojis.cssMotion} 900ms var(--ease-out) infinite;
+  }
+}`
+    : ''
+}
+${
+  emojis.respectReducedMotion
+    ? `
+@media (prefers-reduced-motion: reduce) {
+  .animated-emoji {
+    animation: none !important;
+    transform: none !important;
+  }
+}`
+    : ''
+}
+\`\`\`
+
+\`\`\`html
+<span class="animated-emoji" role="img" aria-label="${approved[0]?.name ?? 'Sparkles'}">${approved[0]?.char ?? '✨'}</span>
+\`\`\``
+
+  return `## 5. Animated Emojis & Motion
+
+- **Engine**: ${emojis.style === 'noto' ? 'Google Noto Animated (Official WebP CDN with static fallback)' : `CSS Micro-Motion (\`${emojis.cssMotion}\` keyframe)`}
+- **Animation Trigger**: ${triggerLabel}
+- **Size Scale**: ${sizeLabel}
+- **Reduced Motion**: ${emojis.respectReducedMotion ? 'Enforced (`@media (prefers-reduced-motion: reduce)` pauses all emoji motion)' : 'Optional (ensure static fallback remains legible)'}
+
+### Approved Brand Emoji Set
+
+${approvedTable}
+
+${snippet}
+
+### Placement Guardrails
+- **Max 1 animated emoji per section or card** — never stack multiple animated emojis side by side.
+- Use inline at \`1.25em\` (\`16px–20px\`) next to hero badges, greetings, or primary CTAs; reserve \`28px–36px\` accent scale for feature cards and empty states only.
+- Only use emojis from the **Approved Brand Emoji Set** table above — never introduce random unapproved emojis.
+- Never place animated emojis inside body paragraphs, data tables, navigation links, or destructive error alerts.
+- Always respect \`prefers-reduced-motion: reduce\` by falling back to a crisp static frame.`
+}
+
 export function generateDesignMd(state: DesignSystemState): string {
   const preset = PRESETS.find((p) => p.id === state.presetId)
   const primaryFg = getOptimalForeground(state.colors.primary)
@@ -186,6 +381,16 @@ export function generateDesignMd(state: DesignSystemState): string {
   } else if (state.shape.shadowStyle === 'hard') {
     dontLines.push(
       `- **DON'T**: Never use blurred soft shadows — every elevated element must use zero-blur hard offset shadows (\`4px 4px 0px 0px\`).`,
+    )
+  }
+
+  if (!state.emojis.enabled) {
+    dontLines.push(
+      `- **DON'T**: Do not use emojis in UI copy or components — use SVG icons exclusively.`,
+    )
+  } else {
+    doLines.push(
+      `- **DO**: Limit animated emojis to max 1 per section, draw exclusively from the Approved Brand Emoji Set, and honor \`prefers-reduced-motion: reduce\`.`,
     )
   }
 
@@ -318,7 +523,11 @@ ${philosophyOrigin}, this design system establishes ${modeSummary}. Visually, it
 
 ---
 
-## 5. Strict Do's & Don'ts
+${buildEmojiSection(state)}
+
+---
+
+## 6. Strict Do's & Don'ts
 
 ### DO
 ${doLines.join('\n')}
@@ -387,6 +596,11 @@ export function generateCssVariables(state: DesignSystemState): string {
 
   /* Motion & Easing */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Animated Emoji Scale */
+  --emoji-size-inline: 18px;
+  --emoji-size-accent: 32px;
+  --emoji-size-default: ${state.emojis.sizeScale === 'accent' ? '32px' : '18px'};
 
   /* Component Density (${state.components.density}) */
   --space-btn-y: ${density.btnPy};

@@ -38,6 +38,21 @@ export interface ComponentStyleTokens {
   density: PaddingDensityPreset
 }
 
+export type EmojiStyle = 'noto' | 'css'
+export type CssEmojiMotion = 'wiggle' | 'float' | 'pop' | 'pulse'
+export type EmojiTrigger = 'hover' | 'loop' | 'static'
+export type EmojiSizeScale = 'inline' | 'accent'
+
+export interface EmojiTokens {
+  enabled: boolean
+  style: EmojiStyle
+  cssMotion: CssEmojiMotion
+  trigger: EmojiTrigger
+  sizeScale: EmojiSizeScale
+  respectReducedMotion: boolean
+  approvedIds: string[]
+}
+
 export interface DesignSystemState {
   presetId: string | 'custom'
   systemName: string
@@ -46,6 +61,7 @@ export interface DesignSystemState {
   typography: TypographyTokens
   shape: ShapeDepthTokens
   components: ComponentStyleTokens
+  emojis: EmojiTokens
   guardrails: string[] // ids of built-in guardrails
   customGuardrails: string[] // user-added custom rules
 }

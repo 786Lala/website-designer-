@@ -419,3 +419,55 @@ input[type="range"].studio-range::-moz-range-thumb {
     transform: translateY(0);
   }
 }
+
+/* CSS Micro-Motion Emoji Keyframes (transform-only, GPU composited) */
+@keyframes ds-emoji-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-11deg); }
+  45% { transform: rotate(12deg); }
+  70% { transform: rotate(-6deg); }
+}
+
+@keyframes ds-emoji-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes ds-emoji-pop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.2); }
+  70% { transform: scale(0.95); }
+}
+
+@keyframes ds-emoji-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+.ds-emoji-glyph {
+  transform-origin: center;
+  will-change: transform;
+}
+
+.ds-emoji-glyph[data-emoji-motion="wiggle"] {
+  animation: ds-emoji-wiggle 900ms var(--ease-out) infinite;
+}
+
+.ds-emoji-glyph[data-emoji-motion="float"] {
+  animation: ds-emoji-float 1600ms ease-in-out infinite;
+}
+
+.ds-emoji-glyph[data-emoji-motion="pop"] {
+  animation: ds-emoji-pop 820ms var(--ease-out) infinite;
+}
+
+.ds-emoji-glyph[data-emoji-motion="pulse"] {
+  animation: ds-emoji-pulse 1300ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-emoji-glyph[data-reduced-motion="true"] {
+    animation: none !important;
+    transform: none !important;
+  }
+}

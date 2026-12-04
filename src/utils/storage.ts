@@ -19,6 +19,13 @@ export function loadDesignSystem(): DesignSystemState {
       typography: { ...DEFAULT_STATE.typography, ...parsed.typography },
       shape: { ...DEFAULT_STATE.shape, ...parsed.shape },
       components: { ...DEFAULT_STATE.components, ...parsed.components },
+      emojis: {
+        ...DEFAULT_STATE.emojis,
+        ...(parsed.emojis ?? {}),
+        approvedIds: Array.isArray(parsed.emojis?.approvedIds)
+          ? parsed.emojis.approvedIds
+          : DEFAULT_STATE.emojis.approvedIds,
+      },
       guardrails: Array.isArray(parsed.guardrails) ? parsed.guardrails : DEFAULT_STATE.guardrails,
       customGuardrails: Array.isArray(parsed.customGuardrails) ? parsed.customGuardrails : [],
     }

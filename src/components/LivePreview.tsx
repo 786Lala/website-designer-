@@ -10,8 +10,10 @@ import {
   Tablet,
   Zap,
 } from 'lucide-react'
+import { getApprovedEmojis } from '../data/emojis'
 import type { DesignSystemState } from '../types/designSystem'
 import { computePreviewCssVars } from '../utils/tokens'
+import { AnimatedEmoji } from './AnimatedEmoji'
 
 interface LivePreviewProps {
   state: DesignSystemState
@@ -59,9 +61,35 @@ export function LivePreview({ state }: LivePreviewProps) {
   const [strictTokens, setStrictTokens] = useState(true)
   const [autoSync, setAutoSync] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [heroHovered, setHeroHovered] = useState(false)
+  const [ctaHovered, setCtaHovered] = useState(false)
+  const [hoveredCardIndex, setHoveredCardIndex] = useState<number | null>(null)
 
   const cssVars = computePreviewCssVars(state)
   const compStyle = state.components.style
+  const approvedEmojis = getApprovedEmojis(state.emojis.approvedIds)
+  const showEmojis = state.emojis.enabled && approvedEmojis.length > 0
+
+  const heroEmoji = showEmojis
+    ? approvedEmojis.find((e) => e.id === 'wave') ??
+      approvedEmojis.find((e) => e.id === 'sparkles') ??
+      approvedEmojis[0]
+    : null
+  const ctaEmoji = showEmojis
+    ? approvedEmojis.find((e) => e.id === 'rocket') ??
+      approvedEmojis.find((e) => e.id === 'fire') ??
+      approvedEmojis.find((e) => e.id !== heroEmoji?.id) ??
+      approvedEmojis[0]
+    : null
+  const cardPool = showEmojis
+    ? approvedEmojis.filter((e) => e.id !== heroEmoji?.id && e.id !== ctaEmoji?.id)
+    : []
+  const effectiveCardPool = cardPool.length >= 3 ? cardPool : approvedEmojis
+  const cardEmojis = showEmojis
+    ? [0, 1, 2].map((idx) => effectiveCardPool[idx % effectiveCardPool.length])
+    : []
+  const inlineEmojiSize = 18
+  const cardEmojiSize = state.emojis.sizeScale === 'accent' ? 32 : 18
 
   const containerMaxWidth =
     viewport === 'mobile'
@@ -224,12 +252,25 @@ export function LivePreview({ state }: LivePreviewProps) {
             <div className="px-4 @[520px]:px-7 @[760px]:px-10 py-8 @[520px]:py-10 @[760px]:py-12 space-y-8 @[520px]:space-y-10">
               {/* 2. HERO BLOCK */}
               <section className="max-w-2xl space-y-4">
-                <p
-                  className="ds-transition text-xs font-medium"
+                <div
+                  onMouseEnter={() => setHeroHovered(true)}
+                  onMouseLeave={() => setHeroHovered(false)}
+                  className="ds-transition inline-flex items-center gap-2 text-xs font-medium"
                   style={{ color: 'var(--ds-text-muted)' }}
                 >
-                  Meridian Design Spec · v2.4
-                </p>
+                  {heroEmoji && (
+                    <AnimatedEmoji
+                      emoji={heroEmoji}
+                      styleMode={state.emojis.style}
+                      cssMotion={state.emojis.cssMotion}
+                      trigger={state.emojis.trigger}
+                      sizePx={inlineEmojiSize}
+                      respectReducedMotion={state.emojis.respectReducedMotion}
+                      forceActive={heroHovered}
+                    />
+                  )}
+                  <span>Meridian Design Spec · v2.4</span>
+                </div>
 
                 <h1
                   className="ds-heading ds-transition leading-[1.08]"
@@ -259,11 +300,24 @@ export function LivePreview({ state }: LivePreviewProps) {
                     type="button"
                     data-style={compStyle}
                     className="ds-btn ds-btn-primary"
+                    onMouseEnter={() => setCtaHovered(true)}
+                    onMouseLeave={() => setCtaHovered(false)}
                     onClick={() => {
                       const el = document.getElementById('ds-preview-form')
                       el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
                     }}
                   >
+                    {ctaEmoji && (
+                      <AnimatedEmoji
+                        emoji={ctaEmoji}
+                        styleMode={state.emojis.style}
+                        cssMotion={state.emojis.cssMotion}
+                        trigger={state.emojis.trigger}
+                        sizePx={inlineEmojiSize}
+                        respectReducedMotion={state.emojis.respectReducedMotion}
+                        forceActive={ctaHovered}
+                      />
+                    )}
                     <span>Launch Workspace</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -289,29 +343,66 @@ export function LivePreview({ state }: LivePreviewProps) {
                       : 'grid-cols-1 @[660px]:grid-cols-3'
                 }`}
               >
-                {METRIC_CARDS.map((card) => {
+                {METRIC_CARDS.map((card, idx) => {
                   const Icon = card.icon
+                  const cardEmoji = cardEmojis[idx]
+                  const isCardHovered = hoveredCardIndex === idx
                   return (
                     <article
                       key={card.title}
+                      onMouseEnter={() => setHoveredCardIndex(idx)}
+                      onMouseLeave={() => setHoveredCardIndex(null)}
                       className="ds-surface ds-transition flex flex-col justify-between gap-4 min-w-0"
                       style={{ padding: 'var(--ds-card-pad)' }}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          className="ds-transition inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium shrink-0"
-                          style={{
-                            backgroundColor: 'var(--ds-secondary)',
-                            color: 'var(--ds-secondary-fg)',
-                            borderRadius: 'var(--ds-radius-badge)',
-                          }}
-                        >
-                          <Icon
-                            className="w-3 h-3 shrink-0"
-                            style={{ color: 'var(--ds-primary)' }}
-                          />
-                          {card.badge}
-                        </span>
+                        {cardEmoji && state.emojis.sizeScale === 'accent' ? (
+                          <div className="flex items-center gap-2.5">
+                            <AnimatedEmoji
+                              emoji={cardEmoji}
+                              styleMode={state.emojis.style}
+                              cssMotion={state.emojis.cssMotion}
+                              trigger={state.emojis.trigger}
+                              sizePx={cardEmojiSize}
+                              respectReducedMotion={state.emojis.respectReducedMotion}
+                              forceActive={isCardHovered}
+                            />
+                            <span
+                              className="text-[11px] font-medium"
+                              style={{ color: 'var(--ds-text-muted)' }}
+                            >
+                              {card.badge}
+                            </span>
+                          </div>
+                        ) : (
+                          <span
+                            className="ds-transition inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium shrink-0"
+                            style={{
+                              backgroundColor: 'var(--ds-secondary)',
+                              color: 'var(--ds-secondary-fg)',
+                              borderRadius: 'var(--ds-radius-badge)',
+                            }}
+                          >
+                            {cardEmoji ? (
+                              <AnimatedEmoji
+                                emoji={cardEmoji}
+                                styleMode={state.emojis.style}
+                                cssMotion={state.emojis.cssMotion}
+                                trigger={state.emojis.trigger}
+                                sizePx={cardEmojiSize}
+                                respectReducedMotion={state.emojis.respectReducedMotion}
+                                forceActive={isCardHovered}
+                              />
+                            ) : (
+                              <Icon
+                                className="w-3 h-3 shrink-0"
+                                style={{ color: 'var(--ds-primary)' }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            {card.badge}
+                          </span>
+                        )}
                         <span
                           className="text-[11px] font-medium whitespace-nowrap"
                           style={{ color: 'var(--ds-primary)' }}

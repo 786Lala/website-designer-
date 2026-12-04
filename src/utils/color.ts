@@ -250,7 +250,7 @@ export function flipColorMode(
 interface RandomArchetype {
   label: string
   mode: ColorMode
-  build: (hue: number) => Omit<DesignSystemState, 'presetId' | 'customGuardrails'>
+  build: (hue: number) => Omit<DesignSystemState, 'presetId' | 'customGuardrails' | 'emojis'>
 }
 
 const ARCHETYPES: RandomArchetype[] = [
@@ -475,6 +475,7 @@ export function generateHarmoniousDesignSystem(
   return {
     presetId: 'custom',
     ...generated,
+    emojis: current.emojis,
     customGuardrails: current.customGuardrails,
   }
 }

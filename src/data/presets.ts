@@ -33,6 +33,15 @@ export const PRESETS: PresetDefinition[] = [
         style: 'solid',
         density: 'balanced',
       },
+      emojis: {
+        enabled: true,
+        style: 'noto',
+        cssMotion: 'wiggle',
+        trigger: 'hover',
+        sizeScale: 'inline',
+        respectReducedMotion: true,
+        approvedIds: ['sparkles', 'zap', 'target', 'rocket', 'check', 'tools'],
+      },
       guardrails: [
         'no-generic-gradients',
         'high-contrast-minimalism',
@@ -73,6 +82,15 @@ export const PRESETS: PresetDefinition[] = [
       components: {
         style: 'solid',
         density: 'balanced',
+      },
+      emojis: {
+        enabled: true,
+        style: 'css',
+        cssMotion: 'pop',
+        trigger: 'hover',
+        sizeScale: 'inline',
+        respectReducedMotion: true,
+        approvedIds: ['wave', 'zap', 'check', 'chart', 'rocket', 'bulb'],
       },
       guardrails: [
         'no-generic-gradients',
@@ -115,6 +133,15 @@ export const PRESETS: PresetDefinition[] = [
         style: 'hard-shadow',
         density: 'spacious',
       },
+      emojis: {
+        enabled: true,
+        style: 'noto',
+        cssMotion: 'pop',
+        trigger: 'loop',
+        sizeScale: 'accent',
+        respectReducedMotion: true,
+        approvedIds: ['fire', 'rocket', 'zap', 'eyes', 'party', 'trophy'],
+      },
       guardrails: [
         'no-generic-gradients',
         'no-default-tailwind-blue',
@@ -154,6 +181,15 @@ export const PRESETS: PresetDefinition[] = [
       components: {
         style: 'outline',
         density: 'spacious',
+      },
+      emojis: {
+        enabled: false,
+        style: 'css',
+        cssMotion: 'float',
+        trigger: 'static',
+        sizeScale: 'inline',
+        respectReducedMotion: true,
+        approvedIds: ['sparkles', 'seedling', 'gem'],
       },
       guardrails: [
         'no-generic-gradients',
@@ -196,6 +232,15 @@ export const PRESETS: PresetDefinition[] = [
         style: 'solid',
         density: 'spacious',
       },
+      emojis: {
+        enabled: true,
+        style: 'noto',
+        cssMotion: 'float',
+        trigger: 'hover',
+        sizeScale: 'accent',
+        respectReducedMotion: true,
+        approvedIds: ['wave', 'sparkles', 'heart', 'seedling', 'handshake', 'bulb'],
+      },
       guardrails: [
         'no-generic-gradients',
         'strict-8px-grid',
@@ -235,6 +280,15 @@ export const PRESETS: PresetDefinition[] = [
       components: {
         style: 'outline',
         density: 'compact',
+      },
+      emojis: {
+        enabled: false,
+        style: 'css',
+        cssMotion: 'pulse',
+        trigger: 'hover',
+        sizeScale: 'inline',
+        respectReducedMotion: true,
+        approvedIds: ['zap', 'lock', 'check', 'tools'],
       },
       guardrails: [
         'no-generic-gradients',
